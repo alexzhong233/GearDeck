@@ -12,7 +12,7 @@ namespace GearDeck.Core.Providers;
 /// 2. Nintendo Switch Pro / Joy-Con (057E:2009/2006/2007) 原生 HID 电量解析；
 /// 3. 8BitDo (2DC8) 手柄识别 + Windows XInput 无线 Xbox / 第三方手柄电量查询（自动去重 Flydigi 0x37D7）。
 /// </summary>
-public sealed class GamepadBatteryProvider : IPeripheralProvider
+public sealed class GamepadBatteryProvider : ITunablePeripheralProvider
 {
     public const string ProviderName = "Gamepad";
     public string Name => ProviderName;
@@ -58,6 +58,23 @@ public sealed class GamepadBatteryProvider : IPeripheralProvider
             if (ch == null) continue;
 
             bool bt = HidSafe.MaxInputLen(dev) > 64;
+            string? dongleFirmware = null;
+            Ds5DongleProtocol.DongleStatus? dongleStatus = null;
+            if (!bt && DualSensePids.Contains(pid) && HidSafe.MaxFeatureLen(dev) >= Ds5DongleProtocol.ReportLength)
+            {
+                try
+                {
+                    if (ch.ReadFeature(0xF8) is { } firmwareReport)
+                        dongleFirmware = Ds5DongleProtocol.ParseFirmware(firmwareReport);
+                    if (dongleFirmware != null && ch.ReadFeature(0xF9) is { } statusReport)
+                        dongleStatus = Ds5DongleProtocol.ParseStatus(statusReport);
+                }
+                catch { }
+            }
+
+            bool isDongle = dongleFirmware != null;
+            bool gotBattery = false;
+            bool dongleSleeping = dongleStatus is not { ControllerConnected: true };
             if (bt && HidSafe.MaxFeatureLen(dev) >= 16)
                 _ = ch.ReadFeature(0x05);
 
@@ -92,25 +109,200 @@ public sealed class GamepadBatteryProvider : IPeripheralProvider
 
                 string name = Ds4Pids.Contains(pid) ? "DualShock 4"
                     : pid == 0x0DF2 ? "DualSense Edge" : "DualSense";
+                gotBattery = true;
 
                 results.Add(new PeripheralDevice
                 {
                     Id = $"ps:054C-{pid:X4}",
                     VendorId = 0x054C,
                     ProductId = pid,
-                    Name = name,
+                    Name = isDongle ? $"{name} (DS5Dongle)" : name,
                     Kind = DeviceKind.Controller,
                     Provider = ProviderName,
                     Connected = true,
-                    IsSleeping = false,
-                    Transport = bt ? "Bluetooth" : "USB",
+                    IsSleeping = isDongle && dongleSleeping,
+                    Transport = isDongle ? "2.4G / DS5Dongle" : bt ? "Bluetooth" : "USB",
                     BatteryPercent = pct,
                     State = charging ? BatteryState.Charging : BatteryState.Normal,
+                    Note = isDongle ? $"固件 {dongleFirmware} · BT 信号 {dongleStatus?.Rssi.ToString() ?? "未知"} dBm" : null,
                     LastUpdated = DateTimeOffset.Now,
                 });
                 break;
             }
+
+            if (!gotBattery && (isDongle || !bt && DualSensePids.Contains(pid)))
+            {
+                string name = pid == 0x0DF2 ? "DualSense Edge" : "DualSense";
+                results.Add(new PeripheralDevice
+                {
+                    Id = $"ps:054C-{pid:X4}",
+                    VendorId = 0x054C,
+                    ProductId = pid,
+                    Name = isDongle ? $"{name} (DS5Dongle)" : name,
+                    Kind = DeviceKind.Controller,
+                    Provider = ProviderName,
+                    Connected = true,
+                    IsSleeping = isDongle,
+                    Transport = isDongle ? "2.4G / DS5Dongle" : "USB",
+                    BatteryPercent = null,
+                    State = BatteryState.Unknown,
+                    Note = isDongle
+                        ? $"DS5Dongle 在线（{dongleFirmware} · 等待手柄蓝牙连接）"
+                        : "USB 已连接（等待手柄上报电量）",
+                    LastUpdated = DateTimeOffset.Now,
+                });
+            }
         }
+    }
+
+    public DeviceTuningCapabilities QueryCapabilities(string deviceId)
+    {
+        var caps = new DeviceTuningCapabilities { DeviceId = deviceId };
+        if (!TryGetDs5Device(deviceId, out ushort pid))
+        {
+            caps.StatusMessage = "仅支持 DualSense / DualSense Edge 的 DS5Dongle 配置。";
+            return caps;
+        }
+
+        using var ch = OpenDs5Dongle(pid);
+        if (ch == null)
+        {
+            caps.StatusMessage = "未找到 DS5Dongle HID 配置通道。";
+            return caps;
+        }
+
+        var firmware = Ds5DongleProtocol.ParseFirmware(ch.ReadFeature(0xF8) ?? []);
+        var config = Ds5DongleProtocol.ParseConfig(ch.ReadFeature(0xF7) ?? []);
+        var status = Ds5DongleProtocol.ParseStatus(ch.ReadFeature(0xF9) ?? []);
+        if (firmware == null || config == null)
+        {
+            caps.StatusMessage = "无法读取 DS5Dongle 配置，请确认接收器已连接。";
+            return caps;
+        }
+
+        PopulateDs5Capabilities(caps, config);
+        caps.StatusMessage = $"已连接 DS5Dongle（{firmware}）" +
+                             (status == null ? "" : $" · BT 信号 {status.Rssi} dBm");
+        return caps;
+    }
+
+    public DeviceTuningResult ApplySettings(string deviceId, DeviceTuningUpdate update)
+    {
+        if (!TryGetDs5Device(deviceId, out ushort pid))
+            return new DeviceTuningResult(false, "仅支持 DualSense / DualSense Edge 的 DS5Dongle 配置。");
+
+        using var ch = OpenDs5Dongle(pid);
+        if (ch == null)
+            return new DeviceTuningResult(false, "无法打开 DS5Dongle HID 配置通道。");
+
+        if (Ds5DongleProtocol.ParseFirmware(ch.ReadFeature(0xF8) ?? []) == null)
+            return new DeviceTuningResult(false, "当前设备不是 DS5Dongle。");
+
+        var rawConfig = ch.ReadFeature(0xF7);
+        if (Ds5DongleProtocol.ParseConfig(rawConfig ?? []) == null)
+            return new DeviceTuningResult(false, "无法读取 DS5Dongle 当前配置。");
+
+        float? hapticsGain = null;
+        int? speakerGain = null;
+        int? pollingRateMode = null;
+        int? controllerMode = null;
+        if (update.FeatureChoice is { } choice)
+        {
+            switch (choice.Key)
+            {
+                case "ds5_haptics_gain":
+                    hapticsGain = choice.Code / 10.0f;
+                    break;
+                case "ds5_speaker_gain":
+                    speakerGain = Math.Clamp(choice.Code, 0, 7);
+                    break;
+                case "ds5_polling_mode":
+                    pollingRateMode = Math.Clamp(choice.Code, 0, 3);
+                    break;
+                case "ds5_ctrl_mode":
+                    controllerMode = Math.Clamp(choice.Code, 0, 2);
+                    break;
+                default:
+                    return new DeviceTuningResult(false, $"DS5Dongle 不支持该选项：{choice.Key}");
+            }
+        }
+
+        int? inactiveMinutes = update.SleepSeconds is { } sleepSeconds
+            ? Math.Clamp((int)Math.Round(sleepSeconds / 60.0, MidpointRounding.AwayFromZero), 0, 60)
+            : null;
+        bool? disableLed = update.FeatureToggle is { Key: "ds5_disable_led" } toggle
+            ? toggle.Enabled
+            : null;
+        if (update.FeatureToggle is { Key: not "ds5_disable_led" } unsupportedToggle)
+            return new DeviceTuningResult(false, $"DS5Dongle 不支持该开关：{unsupportedToggle.Key}");
+
+        if (!ch.WriteFeature(Ds5DongleProtocol.BuildUpdateConfigReport(
+                rawConfig!, hapticsGain, speakerGain, inactiveMinutes, disableLed, pollingRateMode, controllerMode)))
+            return new DeviceTuningResult(false, "DS5Dongle 配置写入失败。");
+
+        Thread.Sleep(30);
+        if (!ch.WriteFeature(Ds5DongleProtocol.BuildSaveFlashReport()))
+            return new DeviceTuningResult(false, "DS5Dongle 配置已更新，但保存到 Flash 失败。");
+
+        Thread.Sleep(50);
+        return new DeviceTuningResult(true, "已写入 DS5Dongle 配置并保存到 Flash。", QueryCapabilities(deviceId));
+    }
+
+    private static bool TryGetDs5Device(string deviceId, out ushort pid)
+    {
+        pid = 0;
+        return ProviderIdHelper.TryParseVidPid(deviceId, out ushort vid, out pid)
+               && vid == 0x054C && DualSensePids.Contains(pid);
+    }
+
+    private static HidChannel? OpenDs5Dongle(ushort pid)
+    {
+        var devices = HidSafe.EnumerateDevices(0x054C, pid)
+            .Where(d => HidSafe.MaxFeatureLen(d) >= Ds5DongleProtocol.ReportLength)
+            .OrderByDescending(d => HidSafe.PrimaryUsage(d) == (0x0001, 0x0005))
+            .ToList();
+
+        foreach (var device in devices)
+        {
+            var probe = HidChannel.TryOpen(device);
+            if (probe == null) continue;
+            if (Ds5DongleProtocol.ParseFirmware(probe.ReadFeature(0xF8) ?? []) != null)
+                return probe;
+            probe.Dispose();
+        }
+        return null;
+    }
+
+    private static void PopulateDs5Capabilities(
+        DeviceTuningCapabilities caps,
+        Ds5DongleProtocol.DongleConfig config)
+    {
+        caps.IsOnline = true;
+        caps.SupportsSleepTimeout = true;
+        caps.MinSleepSeconds = 0;
+        caps.MaxSleepSeconds = 3600;
+        caps.SupportedSleepSeconds = [300, 600, 900, 1800, 3600, 0];
+        caps.CurrentSleepSeconds = config.InactiveMinutes * 60;
+        caps.FeatureToggles.Add(new("ds5_disable_led", "关闭 Pico 板载指示灯", config.DisablePicoLed));
+        caps.ChoiceGroups.Add(new(
+            "ds5_polling_mode", "回报率模式", config.PollingRateMode,
+            [new(0, "250 Hz"), new(1, "500 Hz"), new(2, "1000 Hz"), new(3, "实时")]));
+        caps.ChoiceGroups.Add(new(
+            "ds5_ctrl_mode", "手柄模式", config.ControllerMode,
+            [new(0, "DS5"), new(1, "DSE"), new(2, "自动")]));
+
+        var hapticsOptions = new List<LodOption>
+        {
+            new(10, "1.0x"), new(12, "1.2x"), new(15, "1.5x"), new(18, "1.8x"), new(20, "2.0x"),
+        };
+        int hapticsCode = (int)MathF.Round(config.HapticsGain * 10);
+        if (hapticsOptions.All(option => option.Code != hapticsCode))
+            hapticsOptions.Add(new LodOption(hapticsCode, $"{config.HapticsGain:0.0}x"));
+        caps.ChoiceGroups.Add(new("ds5_haptics_gain", "震动增益", hapticsCode, hapticsOptions));
+
+        var speakerOptions = new List<LodOption> { new(0, "自动") };
+        for (int level = 1; level <= 7; level++) speakerOptions.Add(new LodOption(level, level.ToString()));
+        caps.ChoiceGroups.Add(new("ds5_speaker_gain", "扬声器增益", config.SpeakerGain, speakerOptions));
     }
 
     private static void PollNintendo(List<PeripheralDevice> results)

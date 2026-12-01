@@ -290,6 +290,19 @@ public sealed class DeviceManager : IDisposable
             if (_disposed)
                 return new DeviceTuningCapabilities { DeviceId = deviceId, IsOnline = false, StatusMessage = "设备管理器已关闭。" };
             var caps = await Task.Run(() => provider.QueryCapabilities(effectiveId));
+            if (!caps.IsOnline && !string.Equals(effectiveId, deviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                var fallbackProvider = _providers.OfType<ITunablePeripheralProvider>().FirstOrDefault(p => p.CanHandleDevice(deviceId));
+                if (fallbackProvider != null)
+                {
+                    var fallbackCaps = await Task.Run(() => fallbackProvider.QueryCapabilities(deviceId));
+                    if (fallbackCaps.IsOnline)
+                    {
+                        fallbackCaps.DeviceId = deviceId;
+                        return fallbackCaps;
+                    }
+                }
+            }
             caps.DeviceId = deviceId;
             return caps;
         }
@@ -340,6 +353,20 @@ public sealed class DeviceManager : IDisposable
             if (_disposed)
                 return new DeviceTuningResult(false, "设备管理器已关闭。");
             var res = await Task.Run(() => provider.ApplySettings(effectiveId, update));
+            if (!res.Success && !string.Equals(effectiveId, deviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                var fallbackProvider = _providers.OfType<ITunablePeripheralProvider>().FirstOrDefault(p => p.CanHandleDevice(deviceId));
+                if (fallbackProvider != null)
+                {
+                    var fallbackRes = await Task.Run(() => fallbackProvider.ApplySettings(deviceId, update));
+                    if (fallbackRes.Success)
+                    {
+                        if (fallbackRes.Capabilities != null)
+                            fallbackRes.Capabilities.DeviceId = deviceId;
+                        return fallbackRes;
+                    }
+                }
+            }
             if (res.Capabilities != null)
                 res.Capabilities.DeviceId = deviceId;
             return res;
@@ -377,6 +404,8 @@ public sealed class DeviceManager : IDisposable
         foreach (var d in devices)
         {
             if (d.IsSleeping || !d.Connected)
+                continue;
+            if (string.Equals(d.Provider, SinowealthProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (d.BatteryPercent.HasValue || d.LeftEarPercent.HasValue || d.RightEarPercent.HasValue || d.CaseBatteryPercent.HasValue)
                 continue;

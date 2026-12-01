@@ -44,6 +44,8 @@ public static class AngryMiaoRaceProtocol
     private const ushort RaceReadNvData = 2572;
     private const ushort RaceWriteNvData = 2561; // AM30R2 wired sleep NV
     private const ushort NvAm30R2PowerSaveId = 24576;
+    private const ushort NvLightSettingsId = 24586; // 0x600A
+    private const ushort RaceSetLightSettings = 12467;
 
     private const ushort RaceGetDongleMode = 11395;
     private const ushort RaceGetDongleDeviceList = 11412;
@@ -664,6 +666,96 @@ public static class AngryMiaoRaceProtocol
         }
     }
 
+    internal static (bool Enabled, int EffectType, int Speed)? ParseLightSettingsNv(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length < 8 || payload[0] != 0)
+            return null;
+        ushort nvId = (ushort)(payload[1] | (payload[2] << 8));
+        int nvLen = payload[3] | (payload[4] << 8);
+        if (nvId != NvLightSettingsId || nvLen < 3)
+            return null;
+        return (payload[5] != 0, Math.Clamp((int)payload[6], 0, 2), Math.Clamp((int)payload[7], 1, 10));
+    }
+
+    /// <summary>编码怒喵 AM35 type=8 按键内联板载宏（16B 名称 + 循环模式/次数 + 每条 7B 按键事件）。</summary>
+    internal static byte[] EncodeOnboardMacroPayload(OnboardMacroDefinition macro)
+    {
+        var buf = new List<byte>(64);
+        string rawName = string.IsNullOrWhiteSpace(macro.Name) ? "GearDeckMacro" : macro.Name.Trim();
+        for (int i = 0; i < 16; i++)
+        {
+            if (i < rawName.Length)
+            {
+                char ch = rawName[i];
+                buf.Add(ch is >= (char)0x20 and <= (char)0x7E ? (byte)ch : (byte)'?');
+            }
+            else
+            {
+                buf.Add(0);
+            }
+        }
+
+        byte repeatMode = macro.LoopMode switch
+        {
+            MacroLoopMode.WhileHeld => 1,
+            MacroLoopMode.ToggleUntilKey => 2,
+            _ => 0,
+        };
+        byte repeatTimes = repeatMode == 0
+            ? (byte)Math.Clamp(macro.LoopMode == MacroLoopMode.PlayOnce ? 1 : macro.RepeatCount, 1, 250)
+            : (byte)0;
+        buf.Add(repeatMode);
+        buf.Add(repeatTimes);
+
+        var steps = macro.Steps;
+        var times = new int[steps.Count];
+        int curTime = 0;
+        for (int i = 0; i < steps.Count; i++)
+        {
+            times[i] = curTime;
+            curTime += Math.Max(0, steps[i].DelayMs);
+        }
+
+        int prevStart = 0;
+        int recordCount = 0;
+        for (int i = 0; i < steps.Count && recordCount < 64; i++)
+        {
+            var st = steps[i];
+            if (!st.IsPress) continue;
+            bool supported = st.KeyCode is (>= 0x04 and <= 0xE7) or (>= 0xF0 and <= 0xF4);
+            if (!supported) continue;
+
+            int relIdx = -1;
+            for (int j = i + 1; j < steps.Count; j++)
+            {
+                if (!steps[j].IsPress && steps[j].KeyCode == st.KeyCode)
+                {
+                    relIdx = j;
+                    break;
+                }
+            }
+
+            int startMs = times[i];
+            int relStart = Math.Max(0, startMs - prevStart);
+            int durationMs = relIdx >= 0 ? Math.Max(1, times[relIdx] - startMs) : 20;
+            prevStart = startMs;
+            recordCount++;
+
+            buf.Add(st.KeyCode);
+            AddBe24(buf, Math.Clamp(relStart, 0, 0xFFFFFF));
+            AddBe24(buf, Math.Clamp(durationMs, 1, 0xFFFFFF));
+        }
+
+        return buf.ToArray();
+
+        static void AddBe24(List<byte> target, int v)
+        {
+            target.Add((byte)((v >> 16) & 0xFF));
+            target.Add((byte)((v >> 8) & 0xFF));
+            target.Add((byte)(v & 0xFF));
+        }
+    }
+
     // ── Public Entry Points for AngryMiaoProvider ─────────────────────────────
 
     public static ProbeStatus? ProbeStatusAsyncSafe(IEnumerable<HidDevice> group, ushort vid, ushort pid)
@@ -922,6 +1014,39 @@ public static class AngryMiaoRaceProtocol
             session.SendCommand(targetId, RaceSetKeyRemap, args, timeoutMs: 500);
         }
 
+        if (update.Lighting is var (lightMode, lightBrightness))
+        {
+            byte en = (byte)(lightMode > 0 ? 1 : 0);
+            byte eff = (byte)Math.Clamp(lightMode - 1, 0, 2);
+            byte spd = (byte)Math.Clamp((int)Math.Round(lightBrightness / 10.0), 1, 10);
+            session.SendCommand(targetId, RaceSetLightSettings, [en, eff, spd], timeoutMs: 500, requireStatusZero: false);
+        }
+
+        if (update.UploadMacro is { } up)
+        {
+            byte keyId = (byte)Math.Clamp(up.TargetButtonSlot, 1, isR2 ? 8 : 7);
+            int maxKeys = isR2 ? 8 : 7;
+            int leftCount = 0;
+            for (byte k = 1; k <= maxKeys; k++)
+            {
+                var kf = session.SendCommand(targetId, RaceGetKeyRemap, [k], timeoutMs: 350);
+                if (kf != null && kf.Payload.Length >= 3 && kf.Payload[2] == 1 && k != keyId)
+                    leftCount++;
+            }
+            if (leftCount == 0)
+                return new DeviceTuningResult(false, "为了防止鼠标无法点击，至少需要保留一个按键作为「左键点击」。");
+
+            byte[] macroParams = EncodeOnboardMacroPayload(up.Macro);
+            if (macroParams.Length <= 18)
+                return new DeviceTuningResult(false, "当前宏不包含怒喵 AM35 支持的按键步骤。");
+
+            var args = new byte[2 + macroParams.Length];
+            args[0] = keyId;
+            args[1] = 8;
+            macroParams.CopyTo(args, 2);
+            session.SendCommand(targetId, RaceSetKeyRemap, args, timeoutMs: 800, requireStatusZero: false);
+        }
+
         var refreshed = ReadCapabilitiesOnSession(session, deviceId, isDongle, isR2);
         return new DeviceTuningResult(true, "怒喵硬件参数已实时写入生效。", refreshed);
     }
@@ -1031,6 +1156,9 @@ public static class AngryMiaoRaceProtocol
             SupportsAngleTuning = true,
             SupportsSleepTimeout = true,
             SupportedSleepSeconds = [.. StandardSleepSeconds],
+            SupportsOnboardMacroUpload = true,
+            OnboardMacroSlotCount = 1,
+            MacroCapabilityNote = "AM35 RACE 协议原生支持按键内联板载宏直写（键盘/鼠标五键/精确相对延时，无需常驻软件）。",
             StatusMessage = dockPct is { } dp
                 ? $"AM35 RACE 无线协议已实时同步（接收器备用电池仓 {dp}%）。"
                 : "AM35 RACE 协议已实时同步。",
@@ -1117,6 +1245,22 @@ public static class AngryMiaoRaceProtocol
                 int s24 = DecodeSleepSeconds24G(nvFrame.Payload.AsSpan(5), responseHasStatus: false);
                 caps.CurrentSleepSeconds = s24;
             }
+        }
+
+        var lightNv = session.SendCommand(targetId, RaceReadNvData, [(byte)(NvLightSettingsId & 0xFF), (byte)(NvLightSettingsId >> 8), 0xE8, 0x03], timeoutMs: 400);
+        if (lightNv != null && ParseLightSettingsNv(lightNv.Payload) is { } lt)
+        {
+            caps.SupportsLighting = true;
+            caps.SupportedLightingModes =
+            [
+                new(0, "关闭灯效"),
+                new(1, "常亮 (Solid)"),
+                new(2, "呼吸 (Breathing)"),
+                new(3, "多彩渐变 (Neon)"),
+            ];
+            caps.CurrentLightingMode = lt.Enabled ? (lt.EffectType + 1) : 0;
+            caps.MaxLightingBrightness = 100;
+            caps.CurrentLightingBrightness = lt.Enabled ? lt.Speed * 10 : 0;
         }
 
         int keyCount = isR2 ? 8 : 7;

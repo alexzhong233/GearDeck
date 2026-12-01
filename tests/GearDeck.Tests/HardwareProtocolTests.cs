@@ -1,4 +1,6 @@
+using GearDeck.Core.Models;
 using GearDeck.Core.Providers;
+using GearDeck.Core.Services;
 using Xunit;
 
 public class HardwareProtocolTests
@@ -58,6 +60,16 @@ public class HardwareProtocolTests
     {
         Assert.Equal(code, RazerProvider.MapClassicPollingCode(hz));
         Assert.Equal(hz, RazerProvider.ParseClassicPollingReply([code]));
+    }
+
+    [Fact]
+    public void Razer_DecodeButtonAction_RecognizesViperV3ProDpiCycle0606()
+    {
+        // 实机 0x02/0x8C 返回: 01 60 00 06 01 06 00 00 00 00
+        Assert.Equal("DPI 循环", RazerProvider.DecodeButtonAction([0x01, 0x60, 0x00, 0x06, 0x01, 0x06, 0x00, 0x00, 0x00, 0x00]));
+        Assert.Equal("DPI 循环", RazerProvider.DecodeButtonAction([0x01, 0x60, 0x00, 0x06, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00]));
+        Assert.Equal("DPI +", RazerProvider.DecodeButtonAction([0x01, 0x04, 0x00, 0x06, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00]));
+        Assert.Equal("禁用", RazerProvider.DecodeButtonAction([0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]));
     }
 
     [Fact]
@@ -186,5 +198,93 @@ public class HardwareProtocolTests
         var amF7 = new byte[16];
         amF7[0] = 0xF7; amF7[2] = 63; amF7[10] = 88;
         Assert.Equal((63, false, 88), AngryMiaoProvider.ParseBatteryReply(amF7));
+    }
+
+    [Fact]
+    public void Rog_KeyboardProtocolHelpers_ParseAndBuild()
+    {
+        // 键盘 0x01 电池帧 [10] = 0x14 -> 20%
+        Assert.Equal(20, RogProvider.ParseKeyboardLowBatteryWarning(
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x14]));
+        // 磁轴 0x12 0x15 回报码 3 -> 8000Hz
+        Assert.Equal(8000, RogProvider.ParseKeyboardPollingRate([0x00, 0x12, 0x15, 0, 0, 3]));
+        // 0 秒（永不休眠）-> 0xFF
+        Assert.Equal((byte)0xFF, RogProvider.MapPowerOffCode(0));
+
+        Assert.Equal((byte)4, RogProvider.BuildKeyboardLightingPacket(0x00, 4, 80)[3]);
+        Assert.Equal((byte)11, RogProvider.BuildKeyboardLightingPacket(0x00, 11, 80)[3]);
+    }
+
+    [Fact]
+    public void Rog_ParseMagneticAxisSettings_DecodesTenthsAndClampsLimits()
+    {
+        byte[] ap = [0x00, 0x25, 0x05, 0, 0, 0xB4, 0x00];                     // 180/10 = 18
+        byte[] rtState = [0x00, 0x25, 0x00, 0, 0, 0x01];
+        byte[] rtGlobal = [0x00, 0x25, 0x22, 0, 0, 0, 0, 0, 0x78, 0x00];      // 120/10 = 12
+        var cfg = RogProvider.ParseMagneticAxisSettings(ap, rtState, rtGlobal);
+        Assert.NotNull(cfg);
+        Assert.Equal(18, cfg!.Actuation);
+        Assert.True(cfg.RapidTriggerEnabled);
+        Assert.Equal(12, cfg.RapidTrigger);
+
+        byte[] bigAp = [0, 0, 0, 0, 0, 0x10, 0x27];                          // 10000/10 -> 35
+        byte[] bigRt = [0, 0, 0, 0, 0, 0, 0, 0, 0x10, 0x27];                 // 10000/10 -> 25
+        var clamped = RogProvider.ParseMagneticAxisSettings(bigAp, rtState, bigRt, 1);
+        Assert.NotNull(clamped);
+        Assert.Equal(1, clamped!.ButtonIndex);
+        Assert.Equal(35, clamped.Actuation);
+        Assert.Equal(25, clamped.RapidTrigger);
+    }
+
+    [Fact]
+    public void Rog_Unifier_MergesWired1B78WithWireless1B7A()
+    {
+        var raw = new List<PeripheralDevice>
+        {
+            new()
+            {
+                Id = "rog:1B7A:kb",
+                VendorId = 0x0B05,
+                ProductId = 0x1B7A,
+                Name = "ROG 游侠 2 RX 98 无线",
+                Kind = DeviceKind.Keyboard,
+                Provider = "ROG",
+                Connected = true,
+                IsSleeping = true,
+                Transport = "Omni 2.4G",
+                State = BatteryState.Unknown,
+            },
+            new()
+            {
+                Id = "rog:1B78:kb",
+                VendorId = 0x0B05,
+                ProductId = 0x1B78,
+                Name = "ROG 游侠 2 RX 98 无线",
+                Kind = DeviceKind.Keyboard,
+                Provider = "ROG",
+                Connected = true,
+                IsSleeping = false,
+                Transport = "USB",
+                BatteryPercent = 66,
+                State = BatteryState.Normal,
+            },
+        };
+
+        var result = DeviceUnifier.Unify(raw);
+        var single = Assert.Single(result.Devices);
+        Assert.Equal("rog:1B7A:kb", single.Id);
+        Assert.Equal("rog:1B78:kb", result.ActiveTransportRouting["rog:1B7A:kb"]);
+    }
+
+    [Fact]
+    public void Rog_HeadsetProtocolHelpers_ParseEqLatencyAndVoice()
+    {
+        Assert.Equal(60, RogProvider.ParseHeadsetLatencyMs([0xCC, 0x12, 0x52, 0, 0, 0x3C]));
+        Assert.Equal(40, RogProvider.ParseHeadsetLatencyMs([0xCC, 0x12, 0x52, 0, 0, 40]));
+        Assert.Equal(80, RogProvider.ParseHeadsetLatencyMs([0xCC, 0x12, 0x52, 0, 0, 80]));
+        Assert.Null(RogProvider.ParseHeadsetLatencyMs([0xCC, 0x12, 0x52, 0, 0, 10]));
+
+        Assert.Equal(1, RogProvider.MatchHeadsetEqPreset([0xCC, 0x12, 0x21, 0, 0, 1, 50, 50, 40, 37, 50, 54, 63, 62, 40, 42]));
+        Assert.Equal(-1, RogProvider.MatchHeadsetEqPreset([0xCC, 0x12, 0x21, 0, 0, 1, 50, 50, 50, 36, 36, 56, 70, 86, 70, 58]));
     }
 }

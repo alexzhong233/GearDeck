@@ -414,6 +414,21 @@ public sealed class CatalogAndProtocolUpgradeTests
     }
 
     [Fact]
+    public void SonyInzone_TryParseAutoPowerOffAndGuidance_WorkAccurately()
+    {
+        Assert.Equal(900, SonyInzoneProvider.TryParseAutoPowerOffSeconds([0x0F]));
+        Assert.Equal(0, SonyInzoneProvider.TryParseAutoPowerOffSeconds([0x00]));
+        Assert.Equal(300, SonyInzoneProvider.TryParseAutoPowerOffSeconds([0x05]));
+        Assert.Null(SonyInzoneProvider.TryParseAutoPowerOffSeconds([0xFF]));
+        Assert.Null(SonyInzoneProvider.TryParseAutoPowerOffSeconds([]));
+
+        Assert.True(SonyInzoneProvider.TryParseGuidanceEnabled([0x01]));
+        Assert.False(SonyInzoneProvider.TryParseGuidanceEnabled([0x00]));
+        Assert.Null(SonyInzoneProvider.TryParseGuidanceEnabled([0xFF]));
+        Assert.Null(SonyInzoneProvider.TryParseGuidanceEnabled([]));
+    }
+
+    [Fact]
     public void Diag_VerboseOnlyLogsWhenVerboseEnabled()
     {
         bool prev = GearDeck.Core.Diag.VerboseEnabled;

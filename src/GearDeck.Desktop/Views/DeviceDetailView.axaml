@@ -403,6 +403,18 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <!-- 通用硬件扩展设置 (可选) -->
+                        <Border x:Name="HardwareOptionsCard" IsVisible="False"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="18">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="硬件扩展设置" FontSize="17" FontWeight="SemiBold" />
+                                <StackPanel x:Name="FeatureTogglesPanel" Spacing="10" IsVisible="False" />
+                                <StackPanel x:Name="ChoiceGroupsPanel" Spacing="12" IsVisible="False" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- TAB 2: 按键 & RT -->

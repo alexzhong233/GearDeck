@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 11,
   "rules": [
     {
       "id": "logi_pro_x3_superstrike_name",
@@ -348,12 +348,99 @@
       "cloudUrl": "https://www.wlmouse.com/cdn/shop/files/9ed5786037e96b6a3eb76ee579be7e4c.png"
     },
     {
+      "id": "wlmouse_beast_x_v2_wired_pid",
+      "name": "WLmouse Beast X V2 8K (Wired)",
+      "vidPid": "36a7:a857",
+      "preset": "wlmouse_beast_x_v2",
+      "cloudUrl": "https://www.wlmouse.com/cdn/shop/files/9ed5786037e96b6a3eb76ee579be7e4c.png"
+    },
+    {
       "id": "wlmouse_beast_g_pid",
       "name": "WLmouse Beast G 8K",
       "vidPid": "36a7:a860",
       "sharedReceiver": true,
       "preset": "wlmouse_beast_g",
       "openMouseSlug": "wlmouse-beast-g.png"
+    },
+    {
+      "id": "wlmouse_beast_g_wired_pid",
+      "name": "WLmouse Beast G 8K (Wired)",
+      "vidPid": "36a7:a861",
+      "preset": "wlmouse_beast_g",
+      "openMouseSlug": "wlmouse-beast-g.png"
+    },
+    {
+      "id": "teevolution_terra_pro_wired",
+      "name": "Teevolution Terra Pro (Wired)",
+      "vidPid": "3554:f522",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "teevolution-terra-pro.png"
+    },
+    {
+      "id": "teevolution_terra_pro_2g4",
+      "name": "Teevolution Terra Pro",
+      "vidPid": "3554:f523",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "teevolution-terra-pro.png"
+    },
+    {
+      "id": "vancer_gretxa_wired",
+      "name": "Vancer Gretxa 惊雷鲨 (Wired)",
+      "vidPid": "258a:002e",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://yuki.gg/cdn/shop/products/Gretxa-White_TOP.jpg?v=1635568665&width=1428"
+    },
+    {
+      "id": "vancer_gretxa_2g4",
+      "name": "Vancer Gretxa 惊雷鲨",
+      "vidPid": "258a:002f",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://yuki.gg/cdn/shop/products/Gretxa-White_TOP.jpg?v=1635568665&width=1428"
+    },
+    {
+      "id": "dualsense_edge",
+      "name": "DualSense Edge",
+      "vidPid": "054c:0df2",
+      "kind": "Controller",
+      "preset": "fallback_controller",
+      "cloudUrl": "https://gmedia.playstation.com/is/image/SIEPDC/dualsense-edge-listing-thumb-01-en-23aug22?fmt=png-alpha&wid=512"
+    },
+    {
+      "id": "ds5dongle",
+      "name": "DS5Dongle (DualSense)",
+      "vidPid": "054c:0ce6",
+      "kind": "Controller",
+      "preset": "fallback_controller",
+      "cloudUrl": "https://gmedia.playstation.com/is/image/SIEPDC/dualsense-controller-product-thumbnail-01-en-14sep21?fmt=png-alpha&wid=512"
+    },
+    {
+      "id": "lamzu_orcus_pid",
+      "name": "Lamzu Orcus 8K 兰族冥神",
+      "vidPid": "37b0:0042",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://www.lamzu.net/Config/ORCUS/Device_1.png"
+    },
+    {
+      "id": "lamzu_orcus_name",
+      "name": "Lamzu Orcus 8K 兰族冥神",
+      "vid": "37b0",
+      "nameRegex": "\\borcus\\b|冥神",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://www.lamzu.net/Config/ORCUS/Device_1.png"
+    },
+    {
+      "id": "lamzu_inca_name",
+      "name": "Lamzu Inca 8K",
+      "vid": "37b0",
+      "nameRegex": "\\binca\\b",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://lamzu.com/cdn/shop/files/3_44a7403b-e6a7-419c-9910-a7679e7315fd.png"
     },
     {
       "id": "lamzu_maya_x_name",
@@ -615,6 +702,13 @@
       "cloudUrl": "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png"
     },
     {
+      "id": "rog_scope_2_rx_98_wired",
+      "name": "ROG 游侠 2 RX 98 无线 (Wired)",
+      "vidPid": "0b05:1b78",
+      "preset": "rog_scope_98",
+      "cloudUrl": "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png"
+    },
+    {
       "id": "rog_falchion_ace_hfx",
       "name": "ROG 魔导士 Ace HFX 75",
       "vidPid": "0b05:1c7d",
@@ -729,7 +823,7 @@
     {
       "id": "lamzu_kw_family",
       "name": "Lamzu 关键词",
-      "keywords": ["lamzu", "maya", "atlantis", "inca", "paro"],
+      "keywords": ["maya", "atlantis"],
       "kind": "Mouse",
       "preset": "lamzu_maya_symm",
       "openMouseSlug": "lamzu-maya-x.png"

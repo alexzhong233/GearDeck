@@ -21,6 +21,7 @@ internal static class CompXPageProtocol
     public const byte PageDevice = 0x00;
     public const byte PageProfile = 0x01;
     public const byte PageButtons = 0x03;
+    public const byte PageMacro = 0x04;
 
     private static readonly (byte Code, int Hz)[] PollingRateTable =
     [
@@ -129,6 +130,35 @@ internal static class CompXPageProtocol
         return sec == 0 || sec >= 0xFF00 ? 0 : sec;
     }
 
+    private static readonly (int Code, string Label)[] Lod3395Table =
+    [
+        (0x01, "1.0 mm (低)"),
+        (0x02, "2.0 mm (高)"),
+    ];
+
+    private static readonly (int Code, string Label)[] Lod3955Table =
+    [
+        (0x87, "0.7 mm (超低)"),
+        (0x01, "1.0 mm (低)"),
+        (0x13, "1.3 mm (中)"),
+        (0x15, "1.5 mm (偏高)"),
+        (0x17, "1.7 mm (高)"),
+    ];
+
+    public static (ushort Vid, ushort Pid)? QueryPairedMouseVidPid(RawHidFeature raw, int featLen)
+    {
+        var res = Exchange(raw, featLen, TargetPairing, PageDevice, 0x8B, [0x02], expectedLen: 0x06, attempts: 2);
+        return res.Ok ? ParsePairedMouseVidPid(res.Payload) : null;
+    }
+
+    internal static (ushort Vid, ushort Pid)? ParsePairedMouseVidPid(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length < 6) return null;
+        ushort vid = (ushort)((payload[2] << 8) | payload[3]);
+        ushort pid = (ushort)((payload[4] << 8) | payload[5]);
+        return vid != 0 && pid != 0 ? (vid, pid) : null;
+    }
+
     public static (int Battery, bool Charging)? QueryBattery(RawHidFeature raw, int featLen)
     {
         var res = Exchange(raw, featLen, TargetMouse, PageDevice, 0x83, [], expectedLen: 0x02, attempts: 3);
@@ -210,12 +240,14 @@ internal static class CompXPageProtocol
         caps.OnboardProfileNames = ["板载配置 1", "板载配置 2", "板载配置 3", "板载配置 4"];
 
         // 3. DPI stages & active stage
+        int stageMaxDpi = 30000;
         var stagesRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x81, [profileByte, 6], expectedLen: 0x0A, attempts: 3);
         if (stagesRes.Ok)
         {
             var stages = DecodeDpiStages(stagesRes.Payload);
             if (stages.Count > 0)
             {
+                stageMaxDpi = Math.Max(stageMaxDpi, stages.Max(s => Math.Max(s.X, s.Y)));
                 caps.SupportsDpi = true;
                 caps.SupportsIndependentXY = true;
                 caps.SupportsDpiStagesWrite = true;
@@ -234,11 +266,45 @@ internal static class CompXPageProtocol
             }
         }
 
+        // 3b. GetDPIMax (0x8C) & GetSensorModel (0x8F) - dynamic ceiling and sensor-specific capabilities
+        var sensorRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x8F, [], expectedLen: 0x01, attempts: 2);
+        byte sensorModel = sensorRes.Ok && sensorRes.Payload.Length >= 1 ? sensorRes.Payload[0] : (byte)0;
+
+        var maxDpiRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x8C, [], expectedLen: 0x02, attempts: 2);
+        int queriedMaxDpi = maxDpiRes.Ok && maxDpiRes.Payload.Length >= 2
+            ? (maxDpiRes.Payload[0] << 8) | maxDpiRes.Payload[1]
+            : 0;
+        if (queriedMaxDpi is >= 1000 and <= 50000)
+        {
+            caps.MaxDpi = queriedMaxDpi;
+        }
+        else if (sensorModel == 4)
+        {
+            caps.DpiStep = 1;
+            bool isOrcus = (productName ?? "").Contains("ORCUS", StringComparison.OrdinalIgnoreCase)
+                || deviceId.Contains("0042", StringComparison.OrdinalIgnoreCase)
+                || deviceId.Contains("0036", StringComparison.OrdinalIgnoreCase)
+                || deviceId.Contains("0056", StringComparison.OrdinalIgnoreCase);
+            caps.MaxDpi = isOrcus ? 50000 : Math.Max(40000, stageMaxDpi);
+        }
+        else if (sensorModel == 1)
+        {
+            caps.MaxDpi = Math.Max(26000, stageMaxDpi);
+        }
+        else
+        {
+            caps.MaxDpi = stageMaxDpi;
+        }
+
         // 4. Polling rate
         var rateRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x80, [profileByte], expectedLen: 0x02, attempts: 3);
         if (rateRes.Ok && rateRes.Payload.Length >= 2 && DecodePollingRate(rateRes.Payload[1]) is { } curHz)
         {
-            bool has8K = isWireless || (productName ?? "").Contains("8K", StringComparison.OrdinalIgnoreCase);
+            string name = productName ?? "";
+            bool has8K = isWireless || curHz > 1000 || rateRes.Payload[1] >= 0x10
+                || deviceId.StartsWith("wlmouse:", StringComparison.OrdinalIgnoreCase)
+                || deviceId.StartsWith("lamzu:", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("8K", StringComparison.OrdinalIgnoreCase);
             caps.SupportedPollingRates = has8K
                 ? [125, 250, 500, 1000, 2000, 4000, 8000]
                 : [125, 250, 500, 1000];
@@ -268,12 +334,45 @@ internal static class CompXPageProtocol
             caps.CurrentPerformanceMode = turboRes.Payload[1] == 1 ? 2 : 0;
         }
 
-        // 6. LOD
-        var lodRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x88, [profileByte], expectedLen: 0x02, attempts: 2);
+        // 6. LOD（区分 3395/3955/标准 3 档，非标固件返回 3 字节：>=0x80 为 (b-0x80)/10 mm，0x11..0x19 为 BCD 毫米值）
+        var lodRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x88, [profileByte], expectedLen: 0x03, attempts: 2);
         if (lodRes.Ok && lodRes.Payload.Length >= 2 && lodRes.Payload[1] != 0)
         {
-            caps.SupportedLodOptions = LodTable.Select(x => new LodOption(x.Code, x.Label)).ToList();
-            caps.CurrentLod = LodTable.Any(x => x.Code == lodRes.Payload[1]) ? lodRes.Payload[1] : 0x01;
+            byte curLod = lodRes.Payload[1];
+            var baseLodTable = sensorModel switch
+            {
+                4 => Lod3955Table,
+                1 => Lod3395Table,
+                _ => LodTable,
+            };
+            caps.SupportedLodOptions = baseLodTable.Select(x => new LodOption(x.Code, x.Label)).ToList();
+            if (caps.SupportedLodOptions.Any(o => o.Code == curLod))
+            {
+                caps.CurrentLod = curLod;
+            }
+            else
+            {
+                string? nonStandardLabel = null;
+                if (curLod >= 0x80)
+                {
+                    int tenths = curLod - 0x80;
+                    nonStandardLabel = $"{tenths / 10}.{tenths % 10} mm";
+                }
+                else if (curLod is >= 0x11 and <= 0x19)
+                {
+                    nonStandardLabel = $"{curLod >> 4}.{curLod & 0x0F} mm";
+                }
+
+                if (nonStandardLabel != null)
+                {
+                    caps.SupportedLodOptions.Add(new LodOption(curLod, nonStandardLabel));
+                    caps.CurrentLod = curLod;
+                }
+                else
+                {
+                    caps.CurrentLod = baseLodTable[0].Code;
+                }
+            }
         }
 
         // 7. Sensor flags (Motion Sync, Angle Snapping, Ripple Control, Angle Tuning)
@@ -343,9 +442,19 @@ internal static class CompXPageProtocol
             caps.ButtonBindings.Add(new ButtonBindingSlot(btnId, PhysicalButtonNames[btnId - 1], curLabel, availableActions, IsReadOnly: btnId == 1));
         }
 
-        caps.MacroCapabilityNote = caps.ButtonBindings.Count > 0
-            ? "CompX Page3 原生支持鼠标键/DPI/多媒体与键盘组合键板载直写（多步宏由本机高精度宏引擎辅助）。"
-            : "该 CompX 固件支持 DPI/配置槽位/竞技模式/传感器开关实时读写。";
+        // 10. Onboard macro capability (Page4 cmd 0x85)
+        var macroProbe = Exchange(raw, featLen, TargetMouse, PageMacro, 0x85, [0x00, 0x04], expectedLen: 0x08, attempts: 2);
+        if (macroProbe.Ok)
+        {
+            caps.SupportsOnboardMacroUpload = true;
+            caps.OnboardMacroSlotCount = 4;
+        }
+
+        caps.MacroCapabilityNote = caps.SupportsOnboardMacroUpload
+            ? "CompX Page4 原生支持 4 组板载宏字节码写入，并可绑定至侧键触发。"
+            : caps.ButtonBindings.Count > 0
+                ? "CompX Page3 原生支持鼠标键/DPI/多媒体与键盘组合键板载直写（多步宏由本机高精度宏引擎辅助）。"
+                : "该 CompX 固件支持 DPI/配置槽位/竞技模式/传感器开关实时读写。";
 
         caps.StatusMessage = $"已通过 CompX 65B 协议读取配置 {profile1Based}（{(caps.SupportedPerformanceModes.FirstOrDefault(m => m.Code == caps.CurrentPerformanceMode)?.Label ?? "标准模式")}）。";
         return caps;
@@ -385,13 +494,18 @@ internal static class CompXPageProtocol
             var targetStages = update.DpiStages is { Count: > 0 } ? update.DpiStages.ToList() : curStages;
             int targetActive = Math.Clamp(update.ActiveDpiStage ?? curActive, 0, targetStages.Count - 1);
             if (update.Dpi is { } singleDpi)
-                targetStages[targetActive] = (Math.Clamp(singleDpi.X, 50, 42000), Math.Clamp(singleDpi.Y, 50, 42000));
+                targetStages[targetActive] = (Math.Clamp(singleDpi.X, 50, 50000), Math.Clamp(singleDpi.Y, 50, 50000));
+
+            // Sync Independent X/Y DPI switch before the stage table write.
+            byte xyOn = (byte)(targetStages.Any(s => s.X != s.Y) ? 1 : 0);
+            var xyRes = Exchange(raw, featLen, TargetMouse, PageProfile, 0x0D, [profileByte, xyOn], attempts: 2);
+            if (!xyRes.Ok && !xyRes.Unsupported) errors.Add("写入独立 XY 开关失败");
 
             var args = new List<byte>(2 + targetStages.Count * 4) { profileByte, (byte)targetStages.Count };
             foreach (var (sx, sy) in targetStages)
             {
-                int cx = Math.Clamp(sx, 50, 42000);
-                int cy = Math.Clamp(sy, 50, 42000);
+                int cx = Math.Clamp(sx, 50, 50000);
+                int cy = Math.Clamp(sy, 50, 50000);
                 args.Add((byte)(cx >> 8));
                 args.Add((byte)(cx & 0xFF));
                 args.Add((byte)(cy >> 8));
@@ -469,8 +583,74 @@ internal static class CompXPageProtocol
 
         if (update.LodCode is { } lod)
         {
-            var r = Exchange(raw, featLen, TargetMouse, PageProfile, 0x08, [profileByte, (byte)lod], attempts: 2);
+            var curLod = Exchange(raw, featLen, TargetMouse, PageProfile, 0x88, [profileByte], expectedLen: 0x03, attempts: 2);
+            byte lodTail = curLod.Ok && curLod.Payload.Length >= 3 ? curLod.Payload[2] : (byte)0;
+            var r = Exchange(raw, featLen, TargetMouse, PageProfile, 0x08, [profileByte, (byte)lod, lodTail], attempts: 2);
             if (!r.Ok) errors.Add("写入静默高度失败");
+        }
+
+        if (update.UploadMacro is { } up)
+        {
+            byte[] encoded = EncodeOnboardMacroBytes(up.Macro);
+            if (encoded.Length == 0)
+            {
+                errors.Add("当前宏不包含 CompX 支持的操作步骤");
+            }
+            else
+            {
+                ushort macroId = (ushort)(Math.Clamp(up.MacroSlot, 0, 3) + 1);
+                byte idHi = (byte)(macroId >> 8), idLo = (byte)(macroId & 0xFF);
+                int totalLen = encoded.Length;
+                var alloc = Exchange(raw, featLen, TargetMouse, PageMacro, 0x01,
+                    [idHi, idLo, (byte)(totalLen >> 24), (byte)(totalLen >> 16), (byte)(totalLen >> 8), (byte)(totalLen & 0xFF)],
+                    attempts: 3);
+                if (!alloc.Ok)
+                {
+                    errors.Add("申请 CompX 板载宏槽位失败");
+                }
+                else
+                {
+                    const int MacroChunkBytes = 51;
+                    bool writeOk = true;
+                    for (int offset = 0; offset < encoded.Length; offset += MacroChunkBytes)
+                    {
+                        int len = Math.Min(MacroChunkBytes, encoded.Length - offset);
+                        var chunk = new byte[7 + len];
+                        chunk[0] = idHi;
+                        chunk[1] = idLo;
+                        chunk[2] = (byte)(offset >> 24);
+                        chunk[3] = (byte)(offset >> 16);
+                        chunk[4] = (byte)(offset >> 8);
+                        chunk[5] = (byte)(offset & 0xFF);
+                        chunk[6] = (byte)len;
+                        encoded.AsSpan(offset, len).CopyTo(chunk.AsSpan(7));
+                        if (!Exchange(raw, featLen, TargetMouse, PageMacro, 0x03, chunk, attempts: 3).Ok)
+                        {
+                            writeOk = false;
+                            break;
+                        }
+                    }
+
+                    if (!writeOk)
+                    {
+                        errors.Add("写入 CompX 板载宏字节码失败");
+                    }
+                    else if (up.TargetButtonSlot is >= 2 and <= 5)
+                    {
+                        byte fnId = up.Macro.LoopMode switch
+                        {
+                            MacroLoopMode.WhileHeld => 0x11,
+                            MacroLoopMode.ToggleUntilKey => 0x12,
+                            _ => 0x10,
+                        };
+                        byte[] bindArgs = fnId == 0x10
+                            ? [profileByte, (byte)up.TargetButtonSlot, 0x00, fnId, 0x03, idHi, idLo, (byte)Math.Clamp(up.Macro.LoopMode == MacroLoopMode.PlayOnce ? 1 : up.Macro.RepeatCount, 1, 255)]
+                            : [profileByte, (byte)up.TargetButtonSlot, 0x00, fnId, 0x02, idHi, idLo];
+                        if (!Exchange(raw, featLen, TargetMouse, PageButtons, 0x00, bindArgs, attempts: 3).Ok)
+                            errors.Add("绑定板载宏到按键失败");
+                    }
+                }
+            }
         }
 
         if (update.MotionSync is { } ms)
@@ -539,7 +719,7 @@ internal static class CompXPageProtocol
             : new DeviceTuningResult(false, string.Join("；", errors), updated);
     }
 
-    private static string DecodeButtonBinding(byte fnId, byte[] data)
+    internal static string DecodeButtonBinding(byte fnId, byte[] data)
     {
         foreach (var (label, knownFn, knownData) in StandardButtonActions)
         {
@@ -549,8 +729,86 @@ internal static class CompXPageProtocol
         if (fnId == 4 && data.Length == 2)
             return HidKeyCatalog.FormatKeyboardBinding(data[0], data[1]);
         if (fnId is 0x10 or 0x11 or 0x12)
-            return $"板载宏 #{fnId:X2}";
+        {
+            if (data.Length >= 2)
+            {
+                int macroId = (data[0] << 8) | data[1];
+                if (macroId > 0)
+                    return $"板载宏 #{macroId}";
+            }
+            return $"板载宏 #{fnId - 0x0F}";
+        }
         return $"自定义 ({fnId:X2})";
+    }
+
+    /// <summary>将宏步骤编码为 CompX Page4 板载宏字节码：修饰键/普通键/鼠标键/滚轮与变长延时。</summary>
+    internal static byte[] EncodeOnboardMacroBytes(OnboardMacroDefinition macro)
+    {
+        var bytes = new List<byte>(macro.Steps.Count * 3);
+        byte mouseMask = 0;
+        foreach (var step in macro.Steps)
+        {
+            byte code = step.KeyCode;
+            if (code is >= 0xE0 and <= 0xE7)
+            {
+                // 修饰键：0x09 按下 / 0x0A 抬起 + 位掩码（E0..E7 -> bit0..bit7）
+                bytes.Add(step.IsPress ? (byte)0x09 : (byte)0x0A);
+                bytes.Add((byte)(1 << (code - 0xE0)));
+            }
+            else if (code is >= 0xF0 and <= 0xF4)
+            {
+                // 鼠标键：累计位掩码，0x01 + 当前按下掩码
+                byte bit = (byte)(1 << (code - 0xF0));
+                mouseMask = step.IsPress ? (byte)(mouseMask | bit) : (byte)(mouseMask & ~bit);
+                bytes.Add(0x01);
+                bytes.Add(mouseMask);
+            }
+            else if (code == HidKeyCatalog.MouseWheelUpCode)
+            {
+                bytes.Add(0x10);
+                bytes.Add(0x01);
+            }
+            else if (code == HidKeyCatalog.MouseWheelDownCode)
+            {
+                bytes.Add(0x10);
+                bytes.Add(0xFF);
+            }
+            else if (code is >= 0x04 and < 0xE0)
+            {
+                bytes.Add(step.IsPress ? (byte)0x02 : (byte)0x03);
+                bytes.Add(code);
+            }
+
+            int delay = Math.Clamp(step.DelayMs, 0, int.MaxValue);
+            if (delay <= 0) continue;
+            if (delay <= 0xFF)
+            {
+                bytes.Add(0x20);
+                bytes.Add((byte)delay);
+            }
+            else if (delay <= 0xFFFF)
+            {
+                bytes.Add(0x21);
+                bytes.Add((byte)(delay >> 8));
+                bytes.Add((byte)delay);
+            }
+            else if (delay <= 0xFFFFFF)
+            {
+                bytes.Add(0x22);
+                bytes.Add((byte)(delay >> 16));
+                bytes.Add((byte)(delay >> 8));
+                bytes.Add((byte)delay);
+            }
+            else
+            {
+                bytes.Add(0x23);
+                bytes.Add((byte)(delay >> 24));
+                bytes.Add((byte)(delay >> 16));
+                bytes.Add((byte)(delay >> 8));
+                bytes.Add((byte)delay);
+            }
+        }
+        return bytes.ToArray();
     }
 
     private static (byte FnId, byte[] Data)? EncodeButtonBinding(string action)

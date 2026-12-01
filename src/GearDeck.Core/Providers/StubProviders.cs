@@ -66,7 +66,9 @@ public sealed class AngryMiaoProvider : ITunablePeripheralProvider
                         BatteryPercent = awake ? probe?.MouseBatteryPercent : null,
                         CaseBatteryPercent = probe?.DockBatteryPercent,
                         CaseCharging = probe?.DockCharging == true,
-                        State = awake && probe?.MouseCharging == true ? BatteryState.Charging : BatteryState.Normal,
+                        State = !awake
+                            ? BatteryState.Unknown
+                            : (probe?.MouseCharging == true ? BatteryState.Charging : BatteryState.Normal),
                         Note = raceNote,
                         LastUpdated = DateTimeOffset.Now,
                     });
@@ -97,7 +99,7 @@ public sealed class AngryMiaoProvider : ITunablePeripheralProvider
                     Transport = AngryMiaoRaceProtocol.IsDongleVidPid(vid, pid) ? "2.4G" : "USB",
                     BatteryPercent = hit?.Battery,
                     CaseBatteryPercent = hit?.DockBattery,
-                    State = hit is { Charging: true } ? BatteryState.Charging : BatteryState.Normal,
+                    State = hit == null ? BatteryState.Unknown : (hit.Value.Charging ? BatteryState.Charging : BatteryState.Normal),
                     Note = note,
                     LastUpdated = DateTimeOffset.Now,
                 });

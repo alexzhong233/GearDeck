@@ -15,7 +15,8 @@ namespace GearDeck.Core.Providers;
 public sealed class LogitechProvider : ITunablePeripheralProvider
 {
     public const string ProviderName = "Logitech";
-    private const byte SwId = 0x0D;
+    private const byte SwIdBase = 0x09;
+    private static int _swIdSeq;
     private static readonly int[] ExtendedRatesHz = [125, 250, 500, 1000, 2000, 4000, 8000];
     private static readonly ConcurrentDictionary<(ushort Pid, byte Idx), (string Name, DeviceKind Kind)> MetaCache = new();
 
@@ -173,6 +174,13 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
             var h = new Hidpp(shorts, longs);
             // 先查电量/ping，确定无线鼠标当前在线且未休眠
             var battery = ReadBattery(h, idx, out _);
+            byte fRootFeat = h.FeatureIndex(idx, 0x0001);
+            if (battery == null && fRootFeat == 0)
+            {
+                caps.IsOnline = false;
+                caps.StatusMessage = "无线鼠标当前休眠或未唤醒，请晃动鼠标后点击「读取当前硬件参数」。";
+                return caps;
+            }
             byte f2202 = h.FeatureIndex(idx, 0x2202);
             byte f2201 = h.FeatureIndex(idx, 0x2201);
             byte f8061 = h.FeatureIndex(idx, 0x8061);
@@ -276,15 +284,82 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
                 }
             }
 
+            // 1.5 写入 0x8100 Format 8 (PRO X3) 板载扇区（多档 DPI / 活动档位 / 休眠 / 按键映射）
+            (int X, int Y)? f8SyncedLiveDpi = null;
+            bool hasFormat8Patch = update.DpiStages is { Count: > 0 }
+                || update.ActiveDpiStage != null
+                || update.SleepSeconds != null
+                || update.ButtonBinding != null;
+            if (hasFormat8Patch && f8100 != 0)
+            {
+                var descrReply = h.Call(idx, f8100, LogitechOnboardMacroProtocol.FnGetProfilesDescr, null, out _);
+                if (descrReply != null &&
+                    LogitechOnboardMacroProtocol.ParseDescriptor(descrReply) is { } f8Desc &&
+                    LogitechOnboardMacroProtocol.IsSupportedFormat8Layout(f8Desc))
+                {
+                    ushort activeSector = 1;
+                    var curReply = h.Call(idx, f8100, LogitechOnboardMacroProtocol.FnGetCurrentProfile, null, out _);
+                    if (curReply is { Length: >= 2 } && curReply[1] >= 1 && curReply[1] <= f8Desc.ProfileCount)
+                        activeSector = curReply[1];
+
+                    (byte[]? Reply, byte Error) Call8100(byte fn, byte[]? extra)
+                    {
+                        var r = h.Call(idx, f8100, fn, extra, out byte err);
+                        return (r, err);
+                    }
+
+                    var sectorBuf = LogitechOnboardMacroProtocol.ReadSector(Call8100, activeSector, f8Desc.SectorSize);
+                    if (sectorBuf == null)
+                    {
+                        errors.Add($"读取罗技 Format 8 扇区 {activeSector} 失败");
+                    }
+                    else
+                    {
+                        (int SlotIndex, uint Code)? btnPatch = null;
+                        if (update.ButtonBinding is { } bind)
+                        {
+                            if (!LogitechOnboardMacroProtocol.TryEncodeKeyAction(bind.Action, out uint btnCode))
+                                errors.Add($"不支持的罗技按键动作：{bind.Action}");
+                            else
+                                btnPatch = (bind.SlotIndex, btnCode);
+                        }
+
+                        if (errors.Count == 0 &&
+                            LogitechOnboardMacroProtocol.TryPatchFormat8Profile(
+                                sectorBuf,
+                                update.ActiveDpiStage,
+                                update.DpiStages,
+                                update.SleepSeconds,
+                                btnPatch))
+                        {
+                            if (!LogitechOnboardMacroProtocol.WriteSector(Call8100, activeSector, sectorBuf, writeCrc: true))
+                                errors.Add($"写入罗技 Format 8 扇区 {activeSector} 失败");
+                            else
+                            {
+                                notes.Add($"已更新板载配置 {activeSector}");
+                                if ((update.DpiStages != null || update.ActiveDpiStage != null) && update.Dpi == null &&
+                                    LogitechOnboardMacroProtocol.ParseFormat8Profile(sectorBuf, f8Desc.ButtonCount) is { } patched)
+                                {
+                                    int stIdx = Math.Clamp(patched.ActiveDpiStage, 0, Math.Max(0, patched.DpiStages.Count - 1));
+                                    if (stIdx < patched.DpiStages.Count)
+                                        f8SyncedLiveDpi = (patched.DpiStages[stIdx].X, patched.DpiStages[stIdx].Y);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2. 写入 DPI / XY / LOD
-            if (update.Dpi != null || update.LodCode != null)
+            var liveDpiToWrite = update.Dpi ?? f8SyncedLiveDpi;
+            if (liveDpiToWrite != null || update.LodCode != null)
             {
                 bool dpiOk = false;
                 if (f2202 != 0)
                 {
                     var cur = ReadExtendedDpi(h, idx, f2202);
-                    int targetX = Math.Clamp(update.Dpi?.X ?? cur?.X ?? 800, 100, 44000);
-                    int targetY = Math.Clamp(update.Dpi?.Y ?? cur?.Y ?? targetX, 100, 44000);
+                    int targetX = Math.Clamp(liveDpiToWrite?.X ?? cur?.X ?? 800, 100, 44000);
+                    int targetY = Math.Clamp(liveDpiToWrite?.Y ?? cur?.Y ?? targetX, 100, 44000);
                     int targetLod = Math.Clamp(update.LodCode ?? cur?.Lod ?? 2, 1, 3);
 
                     byte[] payload6 =
@@ -312,7 +387,7 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
                     }
                 }
 
-                if (!dpiOk && f2201 != 0 && update.Dpi is { } dpiStd)
+                if (!dpiOk && f2201 != 0 && liveDpiToWrite is { } dpiStd)
                 {
                     int target = Math.Clamp(dpiStd.X, 100, 44000);
                     h.Call(idx, f2201, 3, [0x00, (byte)(target >> 8), (byte)(target & 0xFF)], out byte errStd);
@@ -448,13 +523,56 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
             }
 
             var descr = h.Call(idx, f8100, LogitechOnboardMacroProtocol.FnGetProfilesDescr, null, out _);
-            if (descr != null
-                && LogitechOnboardMacroProtocol.ParseDescriptor(descr) is { } parsedDesc
-                && LogitechOnboardMacroProtocol.IsSupportedClassicMacroLayout(parsedDesc))
+            if (descr != null && LogitechOnboardMacroProtocol.ParseDescriptor(descr) is { } parsedDesc)
             {
-                caps.SupportsOnboardMacroUpload = true;
-                caps.OnboardMacroSlotCount = Math.Max(1, parsedDesc.SectorCount - parsedDesc.ProfileCount - 1);
-                caps.MacroCapabilityNote = $"罗技 HID++ 0x8100 经典板载布局 (256B×{parsedDesc.SectorCount})：支持写入硬件宏（写入前强制校验 CRC-CCITT，建议使用有线或 G HUB 备份）。";
+                if (LogitechOnboardMacroProtocol.IsSupportedMacroLayout(parsedDesc))
+                {
+                    caps.SupportsOnboardMacroUpload = true;
+                    caps.OnboardMacroSlotCount = Math.Max(1, parsedDesc.SectorCount - parsedDesc.ProfileCount - 1);
+                    caps.MacroCapabilityNote = $"罗技 HID++ 0x8100 板载布局 ({parsedDesc.SectorSize}B×{parsedDesc.SectorCount})：支持写入硬件宏（写入前强制校验 CRC-CCITT）。";
+                }
+
+                if (LogitechOnboardMacroProtocol.IsSupportedFormat8Layout(parsedDesc))
+                {
+                    ushort activeSector = (ushort)Math.Clamp(caps.ActiveOnboardProfile + 1, 1, parsedDesc.ProfileCount);
+                    var sectorBytes = LogitechOnboardMacroProtocol.ReadSector(
+                        (fn, extra) =>
+                        {
+                            var r = h.Call(idx, f8100, fn, extra, out byte err);
+                            return (r, err);
+                        },
+                        activeSector,
+                        parsedDesc.SectorSize);
+
+                    if (sectorBytes != null &&
+                        LogitechOnboardMacroProtocol.ParseFormat8Profile(sectorBytes, parsedDesc.ButtonCount) is { } f8)
+                    {
+                        caps.SupportsDpiStagesWrite = true;
+                        caps.DpiStages = f8.DpiStages
+                            .Select(s => (Math.Clamp(s.X, 100, 44000), Math.Clamp(s.Y, 100, 44000)))
+                            .ToList();
+                        caps.ActiveDpiStage = Math.Clamp(f8.ActiveDpiStage, 0, Math.Max(0, caps.DpiStages.Count - 1));
+
+                        caps.SupportsSleepTimeout = true;
+                        caps.MinSleepSeconds = 60;
+                        caps.MaxSleepSeconds = 1800;
+                        caps.SupportedSleepSeconds = [60, 120, 300, 600, 900, 1800];
+                        caps.CurrentSleepSeconds = Math.Clamp(f8.DeepSleepSeconds, 60, 1800);
+
+                        string[] btnNames = ["左键 (Left)", "右键 (Right)", "中键 (Middle)", "后退键 (Back)", "前进键 (Forward)"];
+                        var available = LogitechOnboardMacroProtocol.Format8ButtonActions
+                            .Select(a => a.Label)
+                            .ToList();
+                        for (int b = 0; b < f8.ButtonCodes.Count && b < btnNames.Length; b++)
+                        {
+                            caps.ButtonBindings.Add(new ButtonBindingSlot(
+                                b,
+                                btnNames[b],
+                                LogitechOnboardMacroProtocol.FormatKeyAction(f8.ButtonCodes[b]),
+                                available));
+                        }
+                    }
+                }
             }
         }
 
@@ -474,7 +592,8 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
                 if (range != null)
                 {
                     caps.MinDpi = range.Value.Min;
-                    caps.MaxDpi = range.Value.Max;
+                    if (range.Value.Max >= 1600)
+                        caps.MaxDpi = range.Value.Max;
                     caps.DpiStep = Math.Max(1, range.Value.Step);
                 }
             }
@@ -783,7 +902,16 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
         for (int i = startOffset; i + 1 < data.Length; i += 2)
         {
             ushort tok = (ushort)((data[i] << 8) | data[i + 1]);
-            if (tok == 0) break;
+            if (tok == 0)
+            {
+                if (max == 0 && lastVal == 0)
+                {
+                    if (i + 2 < data.Length && data[i + 1] == 0 && data[i + 2] != 0)
+                        i -= 1; // 对齐 4 字节前导头 (如 00 00 00 00 64 E0 01 ...)
+                    continue;
+                }
+                break;
+            }
             if ((tok & 0xE000) == 0xE000)
             {
                 int decodedStep = tok & 0x1FFF;
@@ -889,6 +1017,13 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
             errorCode = 0;
             bool useLong = _longs.Count > 0;
             var channel = useLong ? _longs[0] : _shorts[0];
+            foreach (var c in useLong ? _longs.Concat(_shorts) : _shorts)
+            {
+                for (int d = 0; d < 4; d++)
+                    if (c.Read(1) == null) break;
+            }
+
+            byte swId = (byte)(SwIdBase + (Interlocked.Increment(ref _swIdSeq) % 7));
             int len = useLong ? (channel.OutputLength >= 64 ? 64 : 20) : 7;
             var msg = new byte[len];
             msg[0] = len switch
@@ -899,7 +1034,7 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
             };
             msg[1] = idx;
             msg[2] = feature;
-            msg[3] = (byte)((fn << 4) | SwId);
+            msg[3] = (byte)((fn << 4) | swId);
             if (extra != null)
                 Array.Copy(extra, 0, msg, 4, Math.Min(extra.Length, len - 4));
 
@@ -920,7 +1055,7 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
                     if (r[1] != idx && !(idx == 0xFF && r[1] == 0x00)) continue;
                     if (r[2] == feature && r[3] == msg[3])
                         return r[4..];
-                    if (r[2] == 0xFF && r[3] == feature && r[4] == msg[3])
+                    if (r[2] is 0xFF or 0x8F && r[3] == feature && r[4] == msg[3])
                     {
                         errorCode = r.Length > 5 ? r[5] : (byte)0xFF;
                         return null;

@@ -3,6 +3,7 @@ using System.Globalization;
 using HidSharp;
 using GearDeck.Core.Hid;
 using GearDeck.Core.Models;
+using GearDeck.Core.Services;
 
 namespace GearDeck.Core.Providers;
 
@@ -105,6 +106,12 @@ public sealed class RogProvider : ITunablePeripheralProvider
     private static readonly (string Name, byte[] Gains)[] HeadsetEqPresets =
     [
         ("默认平衡", [50, 50, 50, 50, 50, 50, 50, 50, 50, 50]),
+        ("FPS 竞技", [50, 50, 40, 37, 50, 54, 63, 62, 40, 42]),
+        ("CS2 脚步", [50, 50, 52, 64, 52, 53, 60, 73, 56, 56]),
+        ("沉浸音效", [50, 50, 64, 58, 51, 54, 56, 59, 54, 54]),
+        ("电影", [50, 50, 64, 54, 46, 57, 58, 57, 47, 46]),
+        ("音乐", [50, 50, 58, 51, 47, 50, 53, 57, 60, 56]),
+        ("通话人声", [50, 50, 42, 45, 53, 59, 57, 53, 35, 37]),
         ("古典", [50, 50, 100, 100, 50, 50, 50, 50, 66, 66]),
         ("嘻哈", [50, 50, 90, 58, 40, 40, 50, 50, 82, 82]),
         ("爵士", [50, 50, 50, 74, 74, 74, 50, 66, 82, 82]),
@@ -116,10 +123,13 @@ public sealed class RogProvider : ITunablePeripheralProvider
 
     private static readonly int[] DebounceMsTable = [0, 8, 12, 16, 20, 24, 28, 32];
     private static readonly int[] MousePollingHzTable = [125, 250, 500, 1000, 2000, 4000, 8000];
+    private static readonly int[] KeyboardPollingHzTable = [1000, 2000, 4000, 8000];
+    private static readonly HashSet<ushort> MagneticAxisKeyboardPids = [0x1C7D, 0x1B7E];
     private static readonly int[] SleepSecTable = [60, 120, 180, 300, 600];
 
     private static readonly ConcurrentDictionary<int, (ushort Pid, string Name, DeviceKind Kind)> OmniSlotCache = new();
     private static readonly ConcurrentDictionary<ushort, int> SelectedEqPresetCache = new();
+    private static readonly ConcurrentDictionary<ushort, byte> PreferredVoicePromptModeCache = new();
 
     public bool CanHandleDevice(string deviceId)
         => deviceId.StartsWith("rog:", StringComparison.OrdinalIgnoreCase);
@@ -192,7 +202,7 @@ public sealed class RogProvider : ITunablePeripheralProvider
                 IsSleeping = !valid,
                 Transport = "2.4G",
                 BatteryPercent = valid ? percent : null,
-                State = charging ? BatteryState.Charging : BatteryState.Normal,
+                State = !valid ? BatteryState.Unknown : charging ? BatteryState.Charging : BatteryState.Normal,
                 Note = valid ? null : "耳机未开机或休眠中",
                 LastUpdated = DateTimeOffset.Now,
             });
@@ -371,8 +381,8 @@ public sealed class RogProvider : ITunablePeripheralProvider
                 }
             }
 
-            bool isWiredOnly = WiredOnlyKeyboardPids.Contains(pid);
-            if (percent == null && !isWiredOnly && matching.All(d => HidSafe.MaxOutputLen(d) < 12))
+            bool isWired = DeviceUnifier.IsKnownWiredPid(0x0B05, pid) || WiredOnlyKeyboardPids.Contains(pid);
+            if (percent == null && !isWired && matching.All(d => HidSafe.MaxOutputLen(d) < 12))
                 continue;
 
             results.Add(new PeripheralDevice
@@ -384,11 +394,11 @@ public sealed class RogProvider : ITunablePeripheralProvider
                 Kind = DeviceKind.Keyboard,
                 Provider = ProviderName,
                 Connected = true,
-                IsSleeping = !isWiredOnly && percent == null,
-                Transport = isWiredOnly ? (pid is 0x1C7D or 0x1B7E ? "USB 有线磁轴" : "USB") : "USB / 2.4G",
+                IsSleeping = !isWired && percent == null,
+                Transport = isWired ? (pid is 0x1C7D or 0x1B7E ? "USB 有线磁轴" : "USB") : "USB / 2.4G",
                 BatteryPercent = percent,
-                State = charging ? BatteryState.Charging : BatteryState.Unknown,
-                Note = isWiredOnly
+                State = percent == null ? BatteryState.Unknown : charging ? BatteryState.Charging : BatteryState.Normal,
+                Note = WiredOnlyKeyboardPids.Contains(pid)
                     ? "有线键盘（无内置电池）· 支持板载配置、灯效与 Gear Link"
                     : percent == null
                         ? "已连接（有线模式或暂未上报电量）"
@@ -478,8 +488,8 @@ public sealed class RogProvider : ITunablePeripheralProvider
 
         caps.IsOnline = true;
         caps.SupportsSleepTimeout = true;
-        caps.SupportedSleepSeconds = [180, 300, 600, 900, 1200, 1800];
-        caps.CurrentSleepSeconds = bat[5] > 0 ? Math.Clamp(bat[5] * 60, 180, 1800) : 300;
+        caps.SupportedSleepSeconds = [120, 180, 300, 600, 900, 1200, 1800, 0];
+        caps.CurrentSleepSeconds = bat[5] == 0 ? 0 : Math.Clamp(bat[5] * 60, 120, 1800);
         caps.SupportsLowBatteryWarning = true;
         caps.CurrentLowBatteryWarningPercent = Math.Clamp((int)bat[7], 5, 50);
 
@@ -492,13 +502,44 @@ public sealed class RogProvider : ITunablePeripheralProvider
 
         caps.SupportsVoicePrompt = true;
         var vp = Query(ch, 0xCC, 0x28);
-        if (vp is { Length: > 5 }) caps.VoicePromptEnabled = vp[5] == 1;
+        if (vp is { Length: > 5 })
+        {
+            caps.VoicePromptEnabled = vp[5] != 0;
+            if (vp[5] is 1 or 2)
+                PreferredVoicePromptModeCache[pid] = vp[5];
+        }
 
         caps.SupportsEqualizer = true;
         var eq = Query(ch, 0xCC, 0x21);
         if (eq is { Length: > 5 }) caps.EqualizerEnabled = eq[5] == 1;
         caps.SupportedEqPresets = HeadsetEqPresets.Select((p, i) => new LodOption(i, p.Name)).ToList();
-        caps.CurrentEqPreset = SelectedEqPresetCache.GetValueOrDefault(pid, 0);
+        int matchedEq = eq != null ? MatchHeadsetEqPreset(eq) : -1;
+        if (matchedEq >= 0)
+        {
+            caps.CurrentEqPreset = matchedEq;
+            SelectedEqPresetCache[pid] = matchedEq;
+        }
+        else if (eq is { Length: >= 16 })
+        {
+            caps.SupportedEqPresets.Add(new LodOption(-1, "自定义硬件 EQ"));
+            caps.CurrentEqPreset = -1;
+        }
+        else
+        {
+            caps.CurrentEqPreset = SelectedEqPresetCache.GetValueOrDefault(pid, 0);
+        }
+
+        var lat = Query(ch, 0xCC, 0x52, null, 300);
+        if (ParseHeadsetLatencyMs(lat) is { } latMs)
+        {
+            caps.SupportedPerformanceModes =
+            [
+                new(40, "低延迟竞技 (40 ms)", "极速无线传输，适合 FPS 听声辨位"),
+                new(60, "标准均衡 (60 ms)", "延迟与抗干扰平衡"),
+                new(80, "远距抗干扰 (80 ms)", "复杂 2.4GHz 环境下更稳定"),
+            ];
+            caps.CurrentPerformanceMode = latMs;
+        }
 
         caps.SupportsLighting = true;
         caps.MaxLightingBrightness = 100;
@@ -507,17 +548,24 @@ public sealed class RogProvider : ITunablePeripheralProvider
             new(0, "关闭"),
             new(1, "常亮"),
             new(2, "呼吸"),
+            new(3, "闪烁"),
             new(4, "色彩循环"),
             new(5, "彩虹"),
         ];
+        var lstat = Query(ch, 0xCC, 0x13);
         var lcfg = Query(ch, 0xCC, 0x03);
-        if (lcfg is { Length: > 6 })
+        if (lstat is { Length: > 5 } && lstat[5] == 0)
+        {
+            caps.CurrentLightingMode = 0;
+            caps.CurrentLightingBrightness = 0;
+        }
+        else if (lcfg is { Length: > 6 })
         {
             caps.CurrentLightingMode = lcfg[5];
             caps.CurrentLightingBrightness = Math.Clamp((int)lcfg[6], 0, 100);
         }
 
-        caps.StatusMessage = "已读取 ROG 耳机音频、EQ、灯效与省电参数。";
+        caps.StatusMessage = "已读取 ROG 耳机音频、EQ、延迟模式、灯效与省电参数。";
         return caps;
     }
 
@@ -531,11 +579,12 @@ public sealed class RogProvider : ITunablePeripheralProvider
         if (update.SleepSeconds is not null || update.LowBatteryWarningPercent is not null)
         {
             var cur = Query(ch, 0xCC, 0x07);
-            int curMin = cur is { Length: > 5 } && cur[5] > 0 ? cur[5] : 5;
+            int curMin = cur is { Length: > 5 } ? cur[5] : 5;
             int curWarn = cur is { Length: > 7 } && cur[7] is >= 5 and <= 50 ? cur[7] : 15;
-            byte min = (byte)(update.SleepSeconds is { } s ? Math.Clamp(s / 60, 1, 60) : curMin);
+            byte curLowVoice = cur is { Length: > 8 } ? cur[8] : (byte)0x01;
+            byte min = (byte)(update.SleepSeconds is { } s ? (s <= 0 ? 0 : Math.Clamp(s / 60, 2, 60)) : curMin);
             byte warn = (byte)(update.LowBatteryWarningPercent is { } w ? Math.Clamp(w, 5, 50) : curWarn);
-            WriteRaw(ch, [0xCC, 0x51, 0x37, 0x00, 0x00, min, warn, 0x01]);
+            WriteRaw(ch, [0xCC, 0x51, 0x37, 0x00, 0x00, min, warn, curLowVoice]);
         }
 
         if (update.Sidetone is { } st)
@@ -545,7 +594,13 @@ public sealed class RogProvider : ITunablePeripheralProvider
         }
 
         if (update.VoicePromptEnabled is { } vp)
-            WriteRaw(ch, [0xCC, 0x41, 0x0A, 0x00, 0x00, (byte)(vp ? 1 : 0)]);
+        {
+            byte vpVal = vp ? PreferredVoicePromptModeCache.GetValueOrDefault(pid, (byte)2) : (byte)0;
+            WriteRaw(ch, [0xCC, 0x41, 0x0A, 0x00, 0x00, vpVal]);
+        }
+
+        if (update.PerformanceMode is { } latMs && latMs is 40 or 60 or 80)
+            WriteRaw(ch, [0xCC, 0x51, 0x52, 0x00, 0x00, (byte)latMs]);
 
         if (update.Equalizer is { } eq)
         {
@@ -567,8 +622,16 @@ public sealed class RogProvider : ITunablePeripheralProvider
         if (update.Lighting is { } light)
         {
             bool on = light.Mode != 0 && light.Brightness > 0;
+            byte r = 0xFF, g = 0x00, b = 0x00;
+            var curCfg = Query(ch, 0xCC, 0x03, null, 250);
+            if (curCfg is { Length: > 9 })
+            {
+                r = curCfg[7];
+                g = curCfg[8];
+                b = curCfg[9];
+            }
             WriteRaw(ch, [0xCC, 0x51, 0x10, 0x00, 0x00, (byte)(on ? 1 : 0)]);
-            WriteRaw(ch, [0xCC, 0x51, 0x28, 0x00, 0x00, (byte)Math.Clamp(light.Mode, 0, 5), (byte)Math.Clamp(light.Brightness, 0, 100), 0xFF, 0x00, 0x00]);
+            WriteRaw(ch, [0xCC, 0x51, 0x28, 0x00, 0x00, (byte)Math.Clamp(light.Mode, 0, 5), (byte)Math.Clamp(light.Brightness, 0, 100), r, g, b]);
         }
 
         Thread.Sleep(35);
@@ -593,6 +656,23 @@ public sealed class RogProvider : ITunablePeripheralProvider
             return caps;
         }
 
+        bool isOmni = rid == 0x02;
+        bool isWired = DeviceUnifier.IsKnownWiredPid(0x0B05, pid) || WiredOnlyKeyboardPids.Contains(pid);
+        bool magnetic = MagneticAxisKeyboardPids.Contains(pid);
+
+        // Omni 无线通道先读电池帧；休眠帧直接离线返回，避免后续查询长时间空等
+        byte[]? omniBat = null;
+        if (isOmni && !isWired)
+        {
+            omniBat = Query(ch, rid, 0x01, null, 250);
+            if (omniBat == null || IsAsleepFrame(omniBat))
+            {
+                caps.IsOnline = false;
+                caps.StatusMessage = "ROG Omni 无线键盘休眠中，请按任意键唤醒后重试。";
+                return caps;
+            }
+        }
+
         var prof = Query(ch, rid, 0x00);
         if (prof == null || IsAsleepFrame(prof) || (prof.Length > 5 && prof[5] == 0xFA))
         {
@@ -609,31 +689,81 @@ public sealed class RogProvider : ITunablePeripheralProvider
 
         caps.SupportsLighting = true;
         caps.MaxLightingBrightness = 100;
-        caps.CurrentLightingBrightness = 100;
         caps.SupportedLightingModes =
         [
             new(0xF0, "关闭"),
             new(0, "常亮"),
             new(1, "呼吸"),
             new(2, "色彩循环"),
-            new(3, "彩虹"),
+            new(3, "触发响应"),
+            new(4, "彩虹"),
+            new(5, "涟漪"),
+            new(6, "星空"),
+            new(7, "流沙"),
+            new(8, "电流"),
+            new(9, "雨滴"),
         ];
-        if (prof.Length > 10 && prof[10] is 0 or 1 or 2 or 3 or 0xF0)
+        if (magnetic) caps.SupportedLightingModes.Add(new(11, "磁轴模拟"));
+        if (prof.Length > 10 && (prof[10] <= 9 || prof[10] == 11 || prof[10] == 0xF0))
             caps.CurrentLightingMode = prof[10];
-
-        if (!WiredOnlyKeyboardPids.Contains(pid))
+        if (caps.CurrentLightingMode == 0xF0)
         {
-            var bat = Query(ch, rid, 0x01);
-            caps.SupportsSleepTimeout = true;
-            caps.SupportedSleepSeconds = [60, 120, 180, 300, 600];
-            caps.CurrentSleepSeconds = bat is { Length: > 7 } && bat[7] < SleepSecTable.Length
-                ? SleepSecTable[bat[7]]
-                : 300;
-            caps.SupportsLowBatteryWarning = true;
-            caps.CurrentLowBatteryWarningPercent = 15;
+            caps.CurrentLightingBrightness = 0;
+        }
+        else
+        {
+            var bright = QueryEx(ch, rid, 0x25, 0x0E, [(byte)caps.CurrentLightingMode, 0x00]);
+            if (bright is { Length: > 6 } && bright[6] <= 100)
+                caps.CurrentLightingBrightness = bright[6];
+            else if (bright is { Length: > 5 } && bright[5] <= 100)
+                caps.CurrentLightingBrightness = bright[5];
         }
 
-        caps.StatusMessage = "已读取 ROG 键盘板载配置与灯效参数（磁轴 RT 请使用奥创中心 / Gear Link）。";
+        if (!isWired)
+        {
+            var bat = omniBat ?? Query(ch, rid, 0x01, null, 250);
+            caps.SupportsSleepTimeout = true;
+            caps.SupportedSleepSeconds = [0, 60, 120, 180, 300, 600]; // 0 = 永不休眠
+            caps.CurrentSleepSeconds = bat is { Length: > 7 } && bat[7] == 0xFF
+                ? 0
+                : bat is { Length: > 7 } && bat[7] < SleepSecTable.Length
+                    ? SleepSecTable[bat[7]]
+                    : 300;
+            caps.SupportsLowBatteryWarning = true;
+            caps.CurrentLowBatteryWarningPercent = ParseKeyboardLowBatteryWarning(bat ?? []);
+        }
+
+        // 全键盘开放 SpeedTap (SOCD) 性能模式；0x25 0x01 返回非 0 表示当前开启
+        var socd = QueryEx(ch, rid, 0x25, 0x01, null);
+        caps.SupportedPerformanceModes =
+        [
+            new(0, "标准模式"),
+            new(1, "SpeedTap (SOCD)", "快速触发 / 同时按反向键优先最新输入"),
+        ];
+        caps.CurrentPerformanceMode = socd is { Length: > 5 } && socd[5] != 0 ? 1 : 0;
+
+        if (magnetic)
+        {
+            var rate = QueryEx(ch, rid, 0x12, 0x15, null);
+            caps.SupportedPollingRates = [.. KeyboardPollingHzTable];
+            caps.CurrentPollingRate = ParseKeyboardPollingRate(rate ?? []);
+
+            var ap = QueryEx(ch, rid, 0x25, 0x05, null);
+            var rtState = QueryEx(ch, rid, 0x25, 0x00, null);
+            var rtGlobal = QueryEx(ch, rid, 0x25, 0x22, null);
+            var left = ParseMagneticAxisSettings(ap, rtState, rtGlobal, 0)
+                       ?? new AnalogButtonConfig(0, 10, false, 5, false, 0);
+            caps.SupportsAnalogSwitchTuning = true;
+            caps.AnalogSwitchTechName = "ROG 磁轴 AP / RT 微动调校";
+            caps.AnalogMaxActuation = 35;
+            caps.AnalogMaxRapidTrigger = 25;
+            caps.LeftAnalogButton = left;
+            caps.RightAnalogButton = left with { ButtonIndex = 1 }; // 左右同值
+        }
+
+        caps.StatusMessage = magnetic
+            ? "已读取 ROG 磁轴键盘板载配置、灯效、回报率、SpeedTap 与 AP/RT 参数。"
+            : "已读取 ROG 键盘板载配置、灯效、SpeedTap 与省电参数。";
         return caps;
     }
 
@@ -653,12 +783,69 @@ public sealed class RogProvider : ITunablePeripheralProvider
             WriteRaw(ch, [rid, 0x50, 0x55]);
         }
 
-        if (!WiredOnlyKeyboardPids.Contains(pid))
+        bool isWired = DeviceUnifier.IsKnownWiredPid(0x0B05, pid) || WiredOnlyKeyboardPids.Contains(pid);
+        bool magnetic = MagneticAxisKeyboardPids.Contains(pid);
+
+        if (!isWired)
         {
             if (update.LowBatteryWarningPercent is { } warn)
-                WriteRaw(ch, [rid, 0x51, 0x37, 0x00, 0x00, (byte)Math.Clamp(warn, 5, 50)]);
+                WriteRaw(ch, [rid, 0x51, 0x3A, 0x00, 0x00, (byte)Math.Clamp(warn, 5, 50)]);
             if (update.SleepSeconds is { } sleepSec)
                 WriteRaw(ch, [rid, 0x51, 0x38, 0x00, 0x00, MapPowerOffCode(sleepSec)]);
+        }
+
+        if (update.PerformanceMode is { } perf)
+        {
+            WriteRaw(ch, [rid, 0x51, 0x57, 0x00, 0x00, (byte)Math.Clamp(perf, 0, 1)]);
+            WriteRaw(ch, [rid, 0x50, 0x55]);
+        }
+
+        if (magnetic && update.PollingRateHz is { } hz)
+        {
+            int code = Array.IndexOf(KeyboardPollingHzTable, hz);
+            if (code >= 0)
+            {
+                WriteRaw(ch, [rid, 0x51, 0x31, 0x00, 0x00, (byte)code]);
+                WriteRaw(ch, [rid, 0x80, 0x25, 0x00, 0x00]); // savePollingRateSettings
+            }
+        }
+
+        if (magnetic && update.AnalogSwitches is { } analog)
+        {
+            var target = analog.IndependentButtons ? analog.Right : analog.Left;
+            int actRaw = Math.Clamp(target.Actuation, 1, 35) * 10;
+            int rtRaw = Math.Clamp(target.RapidTrigger, 1, 25) * 10;
+            byte[] actBytes = [(byte)(actRaw & 0xFF), (byte)(actRaw >> 8)];
+            byte[] rtBytes = [(byte)(rtRaw & 0xFF), (byte)(rtRaw >> 8)];
+
+            // 全键 AP 行程 + RT 总开关
+            WriteRaw(ch, [rid, 0x51, 0x50, 0x00, 0x00, .. actBytes]);
+            WriteRaw(ch, [rid, 0x51, 0x5C, 0x00, 0x00, (byte)(target.RapidTriggerEnabled ? 1 : 0)]);
+
+            // 按官方 Gear Link 协议保留全局 RT 按键总数与列表并更新全局灵敏度
+            var rtGlobal = QueryEx(ch, rid, 0x25, 0x22, null);
+            int pktCount = rtGlobal is { Length: >= 14 } ? rtGlobal[5] : 0;
+            byte keyCountLo = rtGlobal is { Length: >= 14 } ? rtGlobal[6] : (byte)0;
+            byte keyCountHi = rtGlobal is { Length: >= 14 } ? rtGlobal[7] : (byte)0;
+            int totalKeys = keyCountLo | (keyCountHi << 8);
+            byte contMode = rtGlobal is { Length: >= 14 } ? rtGlobal[12] : (byte)0;
+            byte globalEn = (byte)(target.RapidTriggerEnabled ? 1 : 0);
+
+            var keyPackets = new List<(byte KeyCount, byte[] RawBytes)>();
+            for (int u = 0; u < pktCount; u++)
+            {
+                var kp = QueryEx(ch, rid, 0x25, 0x23, [0x00, (byte)u]);
+                if (kp is { Length: >= 21 })
+                {
+                    int nInPkt = Math.Min(8, Math.Max(0, totalKeys - u * 8));
+                    keyPackets.Add(((byte)nInPkt, kp.AsSpan(5, 16).ToArray()));
+                }
+            }
+
+            WriteRaw(ch, [rid, 0x51, 0x5A, 0x00, 0x00, (byte)pktCount, keyCountLo, keyCountHi, contMode, globalEn, rtBytes[0], rtBytes[1], 0x00, 0x00]);
+            foreach (var (kCnt, kBytes) in keyPackets)
+                WriteRaw(ch, [rid, 0x51, 0x5B, kCnt, 0x00, .. kBytes]);
+            WriteRaw(ch, [rid, 0x50, 0x55]);
         }
 
         Thread.Sleep(40);
@@ -853,6 +1040,7 @@ public sealed class RogProvider : ITunablePeripheralProvider
 
     internal static byte MapPowerOffCode(int sleepSeconds) => sleepSeconds switch
     {
+        <= 0 => 0xFF,
         <= 60 => 0,
         <= 120 => 1,
         <= 180 => 2,
@@ -870,7 +1058,7 @@ public sealed class RogProvider : ITunablePeripheralProvider
         pkt[0] = reportId;
         pkt[1] = 0x51;
         pkt[2] = 0x2C;
-        pkt[3] = off ? (byte)0x00 : (byte)Math.Clamp(mode, 0, 3);
+        pkt[3] = off ? (byte)0x00 : (byte)Math.Clamp(mode, 0, 11);
         pkt[5] = 0x07;
         pkt[6] = off ? (byte)0x00 : (byte)Math.Clamp(brightness, 0, 100);
         pkt[7] = 0x01;
@@ -878,6 +1066,50 @@ public sealed class RogProvider : ITunablePeripheralProvider
         pkt[10] = 0xFF;
         return pkt;
     }
+
+    /// <summary>键盘 0x01 电池帧的低电提醒阈值位于 [10]，有效范围 5%..50%。</summary>
+    internal static int ParseKeyboardLowBatteryWarning(byte[] bat)
+        => bat is { Length: > 10 } && bat[10] is >= 5 and <= 50 ? bat[10] : 15;
+
+    /// <summary>磁轴键盘 0x12 0x15 回报率帧：[5] = 0..3 对应 1K/2K/4K/8K。</summary>
+    internal static int ParseKeyboardPollingRate(byte[] reply)
+        => reply is { Length: > 5 } && reply[1] == 0x12 && reply[2] == 0x15 && reply[5] < KeyboardPollingHzTable.Length
+            ? KeyboardPollingHzTable[reply[5]]
+            : 1000;
+
+    /// <summary>磁轴 AP/RT：0x25 0x05 [5..6]/10 为行程，0x25 0x00 [5]==1 为 RT 开关，0x25 0x22 [8..9]/10 为 RT 值。</summary>
+    internal static AnalogButtonConfig? ParseMagneticAxisSettings(byte[]? ap, byte[]? rtState, byte[]? rtGlobal, int buttonIndex = 0)
+    {
+        if (ap is not { Length: > 6 }) return null;
+        int rawAct = (ap[6] << 8) | ap[5];
+        int rawRt = rtGlobal is { Length: > 9 } ? (rtGlobal[9] << 8) | rtGlobal[8] : 0;
+        return new AnalogButtonConfig(
+            buttonIndex,
+            Math.Clamp(rawAct / 10, 1, 35),
+            rtState is { Length: > 5 } && rtState[5] == 1,
+            Math.Clamp(rawRt / 10, 1, 25),
+            false,
+            0);
+    }
+
+    /// <summary>匹配耳机 0xCC 0x12 0x21 回复的 10 段硬件 EQ 增益；未匹配官方预设时返回 -1。</summary>
+    internal static int MatchHeadsetEqPreset(ReadOnlySpan<byte> eqReply)
+    {
+        if (eqReply.Length < 16) return -1;
+        var gains = eqReply.Slice(6, 10);
+        for (int i = 0; i < HeadsetEqPresets.Length; i++)
+        {
+            if (gains.SequenceEqual(HeadsetEqPresets[i].Gains))
+                return i;
+        }
+        return -1;
+    }
+
+    /// <summary>解析耳机 0xCC 0x12 0x52 无线延迟模式（40 / 60 / 80 ms）。</summary>
+    internal static int? ParseHeadsetLatencyMs(byte[]? reply)
+        => reply is { Length: > 5 } && reply[1] == 0x12 && reply[2] == 0x52 && reply[5] is 40 or 60 or 80
+            ? reply[5]
+            : null;
 
     internal static int? ParseMouseDpi(byte[] packet)
     {
@@ -917,6 +1149,32 @@ public sealed class RogProvider : ITunablePeripheralProvider
             var r = ch.Read(120);
             if (r == null) continue;
             if (r.Length >= 3 && r[0] == reportId && r[1] == 0x12 && r[2] == sub)
+                return r;
+        }
+        return null;
+    }
+
+    /// <summary>带附加参数的键盘查询：请求 [rid, c1, c2, ...args]，短超时匹配同命令回复。</summary>
+    private static byte[]? QueryEx(HidChannel ch, byte reportId, byte c1, byte c2, byte[]? args = null, int timeoutMs = 250)
+    {
+        for (int i = 0; i < 3; i++)
+            if (ch.Read(8) == null) break;
+
+        int len = Math.Max(ch.OutputLength, 19);
+        var req = new byte[len];
+        req[0] = reportId;
+        req[1] = c1;
+        req[2] = c2;
+        if (args is { } a)
+            Array.Copy(a, 0, req, 3, Math.Min(a.Length, len - 3));
+        if (!ch.WriteOutput(req)) return null;
+
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (Environment.TickCount64 < deadline)
+        {
+            var r = ch.Read(80);
+            if (r == null) continue;
+            if (r.Length >= 3 && r[0] == reportId && r[2] == c2 && (r[1] == c1 || r[1] == 0x12))
                 return r;
         }
         return null;

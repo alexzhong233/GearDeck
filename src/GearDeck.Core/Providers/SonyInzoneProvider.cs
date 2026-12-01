@@ -112,9 +112,9 @@ public sealed class SonyInzoneProvider : IPeripheralProvider, ITunablePeripheral
 
                 if (pid == InzoneBudsPid)
                 {
-                    budsHit = QueryBudsBattery(ch);
-                    if (budsHit == null)
-                        budsLinkConnected ??= QueryTransmitterLinkStatus(ch);
+                    budsLinkConnected = QueryTransmitterLinkStatus(ch);
+                    if (budsLinkConnected != false)
+                        budsHit = QueryBudsBattery(ch);
                     if (budsHit != null || budsLinkConnected != null)
                         break;
                 }
@@ -244,6 +244,17 @@ public sealed class SonyInzoneProvider : IPeripheralProvider, ITunablePeripheral
             chatMix = $"游戏 {gamePct}% / 语音 {chatPct}%";
         }
 
+        bool voicePromptEnabled = false;
+        if (hasVoicePrompt)
+        {
+            var vp = Exchange(ch, EidGuidanceSetting, ETypeGet, []);
+            if (TryParseGuidanceEnabled(vp) is { } parsedVp)
+                voicePromptEnabled = parsedVp;
+        }
+
+        int currentSleepSeconds = TryParseAutoPowerOffSeconds(Exchange(ch, EidAutoPowerOff, ETypeGet, []))
+            ?? (isBuds ? 900 : 300);
+
         caps.StatusMessage = $"{model} · INZONE HCI-over-HID 已就绪";
         caps.SupportsSidetone = true;
         caps.SidetoneEnabled = currentSidetone > 0;
@@ -255,18 +266,20 @@ public sealed class SonyInzoneProvider : IPeripheralProvider, ITunablePeripheral
             : [];
         caps.CurrentAncMode = currentAnc;
         caps.SupportsVoicePrompt = hasVoicePrompt;
+        caps.VoicePromptEnabled = voicePromptEnabled;
         caps.SupportsSleepTimeout = true;
+        caps.CurrentSleepSeconds = currentSleepSeconds;
         if (isBuds)
         {
-            caps.MinSleepSeconds = 900;
+            caps.MinSleepSeconds = 0;
             caps.MaxSleepSeconds = 900;
-            caps.SupportedSleepSeconds = [900];
+            caps.SupportedSleepSeconds = [900, 0];
         }
         else
         {
-            caps.MinSleepSeconds = 300;
+            caps.MinSleepSeconds = 0;
             caps.MaxSleepSeconds = 10800;
-            caps.SupportedSleepSeconds = [300, 900, 1800, 3600, 10800];
+            caps.SupportedSleepSeconds = [300, 900, 1800, 3600, 10800, 0];
         }
         caps.ChatMixSummary = chatMix;
         return caps;
@@ -330,22 +343,33 @@ public sealed class SonyInzoneProvider : IPeripheralProvider, ITunablePeripheral
                     else
                         errors.Add("自动休眠");
                 }
-                else if (sleepSec > 0)
+                else
                 {
-                    int mins = Math.Clamp((int)Math.Round(sleepSec / 60.0), 1, 180);
-                    byte snapped = mins switch
+                    if (sleepSec <= 0)
                     {
-                        <= 10 => 5,
-                        <= 22 => 15,
-                        <= 45 => 30,
-                        <= 120 => 60,
-                        _ => 180,
-                    };
-                    byte[] payload = pid == InzoneH9IiPid ? [snapped, snapped] : [snapped];
-                    if (Exchange(ch, EidAutoPowerOff, ETypeSet, payload) != null)
-                        applied.Add($"休眠 {snapped} 分钟");
+                        byte[] payload = pid == InzoneH9IiPid ? [0x00, 0x00] : [0x00];
+                        if (Exchange(ch, EidAutoPowerOff, ETypeSet, payload) != null)
+                            applied.Add("自动休眠: 关闭");
+                        else
+                            errors.Add("自动休眠");
+                    }
                     else
-                        errors.Add("自动休眠");
+                    {
+                        int mins = Math.Clamp((int)Math.Round(sleepSec / 60.0), 1, 180);
+                        byte snapped = mins switch
+                        {
+                            <= 10 => 5,
+                            <= 22 => 15,
+                            <= 45 => 30,
+                            <= 120 => 60,
+                            _ => 180,
+                        };
+                        byte[] payload = pid == InzoneH9IiPid ? [snapped, snapped] : [snapped];
+                        if (Exchange(ch, EidAutoPowerOff, ETypeSet, payload) != null)
+                            applied.Add($"休眠 {snapped} 分钟");
+                        else
+                            errors.Add("自动休眠");
+                    }
                 }
             }
         }
@@ -650,6 +674,22 @@ public sealed class SonyInzoneProvider : IPeripheralProvider, ITunablePeripheral
         if (left == null && right == null && box == null)
             return null;
         return (left, lChg, right, rChg, box, cChg);
+    }
+
+    /// <summary>解析 Sony INZONE 自动休眠设置返回值（EidAutoPowerOff = 0x81）：0=关闭，1..180=分钟数，0xFF=未知。</summary>
+    internal static int? TryParseAutoPowerOffSeconds(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length == 0 || payload[0] == 0xFF || payload[0] > 180)
+            return null;
+        return payload[0] == 0 ? 0 : payload[0] * 60;
+    }
+
+    /// <summary>解析 Sony INZONE 语音提示开关返回值（EidGuidanceSetting = 0x84）：0=关闭，非0（且非0xFF）=开启。</summary>
+    internal static bool? TryParseGuidanceEnabled(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length == 0 || payload[0] == 0xFF)
+            return null;
+        return payload[0] != 0;
     }
 
     private static (int? Level, bool Charging, bool Connected)? ProbePulse3D(List<HidDevice> devs)

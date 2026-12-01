@@ -84,13 +84,14 @@ public static class DeviceImageService
         new("cloud_am_100r2", "Angry Miao AM INFINITY .100R2", "Angry Miao", "usb:0e8d:0704;usb:0e8d:0881;100r2", "https://ammaster.angrymiao.com/mouse/am30r2-mouse.png", false),
         new("cloud_am_30", "Angry Miao AM Infinity Mouse", "Angry Miao", "usb:3151:5007;usb:3151:402a;usb:3151:3010", "https://ammaster.angrymiao.com/mouse/am30-mouse.png", false),
         new("cloud_aula_l5", "AULA 狼蛛昆仑 L5 Ultra", "AULA", "usb:38a6:2f1a;usb:38a6:2f0c;usb:258a:0138;狼蛛;昆仑", "https://cdn2.aulacn.com/storage/20261015/UGa1792055906WIAjQC.jpg", false),
-        new("cloud_wlmouse", "WLmouse Beast Series (OpenMouse)", "WLmouse", "usb:36a7:a856;usb:36a7:a860;beast;wlmouse;万灵", "https://img.openmouse.app/wlmouse-beast-g.png", false),
+        new("cloud_wlmouse", "WLmouse Beast Series (OpenMouse)", "WLmouse", "usb:36a7:a856;usb:36a7:a857;usb:36a7:a860;usb:36a7:a861;beast;wlmouse;万灵", "https://img.openmouse.app/wlmouse-beast-g.png", false),
+        new("cloud_lamzu_orcus", "Lamzu Orcus 兰族冥神", "Lamzu", "usb:37b0:0042;usb:37b0:0036;orcus;冥神", "https://www.lamzu.net/Config/ORCUS/Device_1.png", false),
         new("cloud_lamzu", "Lamzu Maya X Series (OpenMouse)", "Lamzu", "usb:373e:;usb:37b0:;lamzu;maya;inca;兰族", "https://img.openmouse.app/lamzu-maya-x.png", false),
         new("cloud_pulsar_x2", "Pulsar X2 V2 / X2H Series (OpenMouse)", "Pulsar", "usb:3710:;usb:25a7:;pulsar;x2v2;x2h;xlite", "https://img.openmouse.app/pulsar-x2-v2.png", false),
         new("cloud_egg_xm2", "Endgame Gear XM2 8K / WE (OpenMouse)", "Endgame Gear", "usb:3367:;endgame;xm2;op1", "https://img.openmouse.app/endgame-gear-xm2-8k.png", false),
         new("cloud_finalmouse_ulx", "Finalmouse ULX Series (OpenMouse)", "Finalmouse", "usb:361d:;finalmouse;ulx;starlight", "https://img.openmouse.app/finalmouse-ulx.png", false),
         new("cloud_rog_harpe", "ASUS ROG Harpe Ace / 鼠标 (Piper)", "ROG", "usb:0b05:1ace;usb:0b05:;rog;harpe;keris", $"{PiperSvgBaseUrl}asus-rog-harpe-wireless.svg", true),
-        new("cloud_rog_scope_98", "ROG 游侠 2 RX 98 无线键盘", "ROG", "usb:0b05:1b7a;游侠;scope", "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png", false),
+        new("cloud_rog_scope_98", "ROG 游侠 2 RX 98 无线键盘", "ROG", "usb:0b05:1b7a;usb:0b05:1b78;游侠;scope", "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png", false),
         new("cloud_rog_falchion", "ROG 魔导士 Ace HFX 75", "ROG", "usb:0b05:1c7d;魔导士;falchion", "https://dlcdnwebimgs.asus.com/gain/21597AB2-8BDD-4E12-83EC-45C6B2DC9B03/w717/h525/fwebp", false),
         new("cloud_rog_delta2", "ROG Delta II 棱镜 2 无线耳机", "ROG", "usb:0b05:1afa;delta", "https://press.asus.com/assets/w_640,h_640/b15882bc-d8fe-4638-98ea-01c66296de9b/A701_2400x2400_1.png", false),
         new("cloud_steelseries_mouse", "SteelSeries Aerox / Sensei (Piper)", "SteelSeries", "usb:1038:;steelseries;aerox;rival;sensei", $"{PiperSvgBaseUrl}steelseries-sensei310.svg", true),
@@ -102,6 +103,10 @@ public static class DeviceImageService
         new("cloud_mloong_mx301", "MLOONG MX301 PRO", "MLOONG", "usb:a8a5:2255;mloong;mx301;mx-301", "https://hub.mloongplanet.com/old/mx-301.webp", false),
         new("cloud_leobog_hi98", "LEOBOG Hi98 / Hi98C Pro", "LEOBOG", "usb:3554:fa09;leobog;hi98;hi98c", "https://cdn.shopify.com/s/files/1/0607/1563/0808/files/Leobog-Hi98-hi98c-pro-Wireless-aluminum-trimode-Mechanical-Keyboard-assembled-blue-buy_7c0463f4-af7f-4b5c-8609-63b1f22c1252.png?v=1761868124", false),
         new("cloud_darmoshark_air28", "Darmoshark AIR28 达摩鲨", "Darmoshark", "usb:1915:0814;usb:1915:0801;darmoshark;air28;8kpl", "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png", false),
+        new("cloud_teevolution_terra_pro", "Teevolution Terra Pro (OpenMouse)", "Teevolution", "usb:3554:f522;usb:3554:f523;teevolution;terra;rapidsync", "https://img.openmouse.app/teevolution-terra-pro.png", false),
+        new("cloud_vancer_gretxa", "Vancer Gretxa 惊雷鲨 (Pearl White)", "Vancer", "usb:258a:002e;usb:258a:002f;vancer;gretxa;惊雷鲨", "https://yuki.gg/cdn/shop/products/Gretxa-White_TOP.jpg?v=1635568665&width=1428", false),
+        new("cloud_dualsense", "PlayStation DualSense / DS5Dongle", "Sony", "usb:054c:0ce6;dualsense;ds5dongle", "https://gmedia.playstation.com/is/image/SIEPDC/dualsense-controller-product-thumbnail-01-en-14sep21?fmt=png-alpha&wid=512", false),
+        new("cloud_dualsense_edge", "PlayStation DualSense Edge", "Sony", "usb:054c:0df2;dualsense edge;ds5dongle", "https://gmedia.playstation.com/is/image/SIEPDC/dualsense-edge-listing-thumb-01-en-23aug22?fmt=png-alpha&wid=512", false),
     ];
 
     private static readonly HashSet<string> LegacyDeprecatedBuiltInRuleIds = new(StringComparer.OrdinalIgnoreCase)

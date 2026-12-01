@@ -173,7 +173,7 @@ public static class VendorDriverCatalog
     private static readonly WebDriverInfo RazerWeb = new("razer", "打开雷蛇网页驱动", "https://synapse.razer.com");
     private static readonly WebDriverInfo FlydigiWeb = new("flydigi", "打开飞智网页空间站", "https://space_station.flydigi.com/");
     private static readonly WebDriverInfo AtkWeb = new("atk", "打开 ATK 网页驱动", "https://hub.atk.pro");
-    private static readonly WebDriverInfo WlmouseWeb = new("wlmouse", "打开万灵网页驱动", "https://gm.wlmouse.gg");
+    private static readonly WebDriverInfo WlmouseWeb = new("wlmouse", "打开万灵网页驱动", "https://chn.wlmouse.com/gg");
     private static readonly WebDriverInfo AngryMiaoWeb = new("angrymiao", "打开怒喵鼠标驱动", "https://ammaster.angrymiao.com/mouse/devices");
     private static readonly WebDriverInfo AulaWeb = new("aula", "打开狼蛛网页驱动", "https://hub.aulacn.com");
     private static readonly WebDriverInfo LamzuWeb = new("lamzu", "打开兰族网页驱动", "https://www.lamzu.net/#/project/items");
@@ -184,6 +184,9 @@ public static class VendorDriverCatalog
     private static readonly WebDriverInfo ScyroxWeb = new("scyrox", "打开 Scyrox 网页驱动", "https://scyrox.net");
     private static readonly WebDriverInfo MloongWeb = new("mloong", "打开 MLOONG HUB 网页驱动", "https://hub.mloongplanet.com/");
     private static readonly WebDriverInfo DarmosharkWeb = new("darmoshark", "打开达摩鲨网页驱动", "https://www.darmoshark.cc/");
+    private static readonly WebDriverInfo TeevolutionWeb = new("teevolution", "打开 Teevolution 网页驱动", "https://www.teevolution.gg");
+    private static readonly WebDriverInfo VancerWeb = new("vancer", "打开 Vancer 官网驱动", "https://www.vancer.gg/serano_portfolio/drivers-downloads/");
+    private static readonly WebDriverInfo Ds5DongleWeb = new("ds5dongle", "打开 DS5Dongle 项目主页", "https://github.com/awalol/DS5Dongle");
     private static readonly WebDriverInfo NinjutsoWeb = new("ninjutso", "打开 Ninjutso NinjaForce", "https://ninjaforce.co");
     private static readonly WebDriverInfo FinalmouseWeb = new("finalmouse", "打开 Finalmouse XPANEL", "https://xpanel.finalmouse.com");
     private static readonly WebDriverInfo RapooWeb = new("rapoo", "打开雷柏官方驱动页", "https://www.rapoo.cn/downloadcenter");
@@ -202,6 +205,7 @@ public static class VendorDriverCatalog
         string prov = device.Provider.ToLowerInvariant();
         string name = device.Name.ToLowerInvariant();
         ushort vid = device.VendorId ?? 0;
+        ushort pid = device.ProductId ?? 0;
 
         if (vid == 0x046D || id.StartsWith("logi:") || prov.Contains("logitech"))
             return new VendorDriverLinks(LogitechLocal, null);
@@ -211,6 +215,9 @@ public static class VendorDriverCatalog
 
         if (vid == 0x1532 || id.StartsWith("razer:") || prov.Contains("razer"))
             return new VendorDriverLinks(RazerLocal, RazerWeb);
+
+        if (name.Contains("ds5dongle"))
+            return new VendorDriverLinks(null, Ds5DongleWeb);
 
         if (id.StartsWith("ps:"))
             return new VendorDriverLinks(null, null);
@@ -242,8 +249,13 @@ public static class VendorDriverCatalog
         if (vid is 0x38A6 or 0x384C || id.StartsWith("aula:") || prov.Contains("aula") || name.Contains("狼蛛") || name.Contains("昆仑"))
             return new VendorDriverLinks(null, AulaWeb);
 
-        if (vid is 0x373E || id.StartsWith("lamzu:") || prov.Contains("lamzu") || name.Contains("lamzu") || name.Contains("maya") || name.Contains("inca"))
+        if (vid is 0x373E or 0x37B0 || id.StartsWith("lamzu:") || prov.Contains("lamzu") || name.Contains("lamzu") || name.Contains("maya") || name.Contains("inca") || name.Contains("orcus") || name.Contains("冥神"))
             return new VendorDriverLinks(null, LamzuWeb);
+
+        if ((vid == 0x3554 && (pid is 0xF522 or 0xF523)) || id.StartsWith("teevolution:") ||
+            prov.Contains("teevolution") || name.Contains("teevolution") || name.Contains("teevo") ||
+            name.Contains("terra") || name.Contains("rapidsync"))
+            return new VendorDriverLinks(null, TeevolutionWeb);
 
         if (vid == 0x3367 || id.StartsWith("egg:") || name.Contains("endgame"))
             return new VendorDriverLinks(EndgameGearLocal, null);
@@ -293,6 +305,9 @@ public static class VendorDriverCatalog
 
         if (name.Contains("scyrox"))
             return new VendorDriverLinks(null, ScyroxWeb);
+
+        if (name.Contains("vancer") || name.Contains("gretxa") || name.Contains("惊雷鲨"))
+            return new VendorDriverLinks(null, VancerWeb);
 
         return new VendorDriverLinks(null, null);
     }

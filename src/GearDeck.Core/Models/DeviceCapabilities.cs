@@ -24,6 +24,10 @@ public sealed record AnalogSwitchUpdate(
     AnalogButtonConfig Left,
     AnalogButtonConfig Right);
 
+public sealed record DeviceFeatureToggle(string Key, string Label, bool Enabled, string? Description = null);
+
+public sealed record DeviceChoiceGroup(string Key, string Label, int CurrentCode, List<LodOption> Options, string? Description = null);
+
 public sealed class DeviceTuningCapabilities
 {
     public required string DeviceId { get; set; }
@@ -189,6 +193,11 @@ public sealed class DeviceTuningCapabilities
     public List<LodOption> SupportedLightingModes { get; set; } = [];
 
     public int CurrentLightingMode { get; set; }
+
+    // ── 通用硬件扩展开关与选项组 (手柄/底座等) ──────────────────────────────────
+    public List<DeviceFeatureToggle> FeatureToggles { get; set; } = [];
+
+    public List<DeviceChoiceGroup> ChoiceGroups { get; set; } = [];
 }
 
 public sealed class DeviceTuningUpdate
@@ -242,6 +251,10 @@ public sealed class DeviceTuningUpdate
     public (bool Enabled, int? PresetCode)? Equalizer { get; set; }
 
     public (int Mode, int Brightness)? Lighting { get; set; }
+
+    public (string Key, bool Enabled)? FeatureToggle { get; set; }
+
+    public (string Key, int Code)? FeatureChoice { get; set; }
 }
 
 public sealed record DeviceTuningResult(bool Success, string Message, DeviceTuningCapabilities? Capabilities = null);

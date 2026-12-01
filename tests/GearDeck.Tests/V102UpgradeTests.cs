@@ -273,6 +273,35 @@ public class V102UpgradeTests
         Assert.Equal(31, rf8k);
         Assert.Equal(4, bt8k);
         Assert.Equal(15, AngryMiaoRaceProtocol.DecodeDebounceMs(8000, w8k));
+
+        // Live 0E8D:0880 NV 24586 light settings => off, Solid, speed=1
+        var light = AngryMiaoRaceProtocol.ParseLightSettingsNv([0x00, 0x0A, 0x60, 0x03, 0x00, 0x00, 0x00, 0x01]);
+        Assert.Equal((false, 0, 1), light);
+
+        // Native AM35 type=8 inline macro encoding (16B name + repeat + 7B event records)
+        var macro = new OnboardMacroDefinition
+        {
+            Name = "QuickTest",
+            LoopMode = MacroLoopMode.RepeatCount,
+            RepeatCount = 3,
+            Steps =
+            [
+                new MacroStep(0x04, true, 50),                               // A down (duration 50ms)
+                new MacroStep(0x04, false, 100),                             // A up, next in 100ms
+                new MacroStep(HidKeyCatalog.MouseLeftCode, true, 30),        // Left down (start t=150, rel=150)
+                new MacroStep(HidKeyCatalog.MouseLeftCode, false, 0),
+            ],
+        };
+        byte[] encodedMacro = AngryMiaoRaceProtocol.EncodeOnboardMacroPayload(macro);
+        Assert.Equal(18 + 2 * 7, encodedMacro.Length);
+        Assert.Equal((byte)'Q', encodedMacro[0]);
+        Assert.Equal((byte)0, encodedMacro[16]); // repeat mode = times
+        Assert.Equal((byte)3, encodedMacro[17]); // repeat count = 3
+        Assert.Equal((byte)0x04, encodedMacro[18]);
+        Assert.Equal((byte)50, encodedMacro[24]); // duration 50ms
+        Assert.Equal(HidKeyCatalog.MouseLeftCode, encodedMacro[25]);
+        Assert.Equal((byte)150, encodedMacro[28]); // relative start 150ms
+        Assert.Equal((byte)30, encodedMacro[31]); // duration 30ms
     }
 
     [Fact]

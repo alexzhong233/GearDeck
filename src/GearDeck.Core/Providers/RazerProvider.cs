@@ -2,6 +2,7 @@ using System.Globalization;
 using HidSharp;
 using GearDeck.Core.Hid;
 using GearDeck.Core.Models;
+using GearDeck.Core.Services;
 
 namespace GearDeck.Core.Providers;
 
@@ -93,21 +94,22 @@ public sealed class RazerProvider : ITunablePeripheralProvider
                             ? "休眠中（晃动鼠标唤醒后可读取电量和调节参数）"
                             : null;
 
+                ushort pid = (ushort)g.Key.ProductID;
                 string rawName = HidSafe.ProductName(control);
-                string cleanName = CleanName(rawName) ?? $"Razer {(ushort)g.Key.ProductID:X4}";
+                string cleanName = CleanName(rawName) ?? $"Razer {pid:X4}";
                 var kind = InferDeviceKind(cleanName);
 
                 results.Add(new PeripheralDevice
                 {
-                    Id = $"razer:{(ushort)g.Key.ProductID:X4}",
+                    Id = $"razer:{pid:X4}",
                     VendorId = 0x1532,
-                    ProductId = (ushort)g.Key.ProductID,
+                    ProductId = pid,
                     Name = cleanName,
                     Kind = kind,
                     Provider = ProviderName,
                     Connected = true,
                     IsSleeping = !wiredNoBattery && (offline || dormantZero),
-                    Transport = wiredNoBattery || rawName.Contains("Wired", StringComparison.OrdinalIgnoreCase) ? "USB" : "2.4G",
+                    Transport = wiredNoBattery || DeviceUnifier.IsKnownWiredPid(0x1532, pid) || rawName.Contains("Wired", StringComparison.OrdinalIgnoreCase) ? "USB" : "2.4G",
                     BatteryPercent = pct,
                     State = batState,
                     Note = note,
@@ -154,7 +156,7 @@ public sealed class RazerProvider : ITunablePeripheralProvider
         }
 
         caps.IsOnline = true;
-        ReadCapabilities(raw, tid.Value, caps);
+        ReadCapabilities(raw, tid.Value, pid, caps);
         caps.StatusMessage = caps.SupportsDpi || caps.SupportedPollingRates.Count > 0
             ? "已读取 Razer 实时硬件参数。"
             : "鼠标已响应，但未返回可识别的参数寄存器（请确认鼠标已唤醒）。";
@@ -183,8 +185,9 @@ public sealed class RazerProvider : ITunablePeripheralProvider
 
         if (update.Dpi is { } dpi)
         {
-            int x = Math.Clamp(dpi.X, 100, 45000);
-            int y = Math.Clamp(dpi.Y, 100, 45000);
+            int maxDpi = pid is 0x00C0 or 0x00C1 ? 35000 : 45000;
+            int x = Math.Clamp(dpi.X, 100, maxDpi);
+            int y = Math.Clamp(dpi.Y, 100, maxDpi);
             bool dpiOk = TryWriteDpi(raw, tid, x, y);
             if (!dpiOk)
                 errors.Add("DPI 写入被拒绝");
@@ -285,8 +288,9 @@ public sealed class RazerProvider : ITunablePeripheralProvider
             : new DeviceTuningResult(false, string.Join("；", errors), updated);
     }
 
-    private static void ReadCapabilities(RawHidFeature raw, byte tid, DeviceTuningCapabilities caps)
+    private static void ReadCapabilities(RawHidFeature raw, byte tid, ushort pid, DeviceTuningCapabilities caps)
     {
+        bool isViperV3Pro = pid is 0x00C0 or 0x00C1;
         // 1. 当前 DPI (varstore=0x01 -> nostore=0x00)
         foreach (byte store in new byte[] { 0x01, 0x00 })
         {
@@ -296,8 +300,8 @@ public sealed class RazerProvider : ITunablePeripheralProvider
                 caps.SupportsDpi = true;
                 caps.SupportsIndependentXY = true;
                 caps.MinDpi = 100;
-                caps.MaxDpi = 45000;
-                caps.DpiStep = 50;
+                caps.MaxDpi = isViperV3Pro ? 35000 : 45000;
+                caps.DpiStep = isViperV3Pro ? 1 : 50;
                 caps.CurrentDpiX = dpi.X;
                 caps.CurrentDpiY = dpi.Y;
                 break;
@@ -510,11 +514,14 @@ public sealed class RazerProvider : ITunablePeripheralProvider
             caps.MacroCapabilityNote = "已启用 Razer 硬件原生按键重映射与组合键写入 (tid=0x10)；多步复杂宏可通过「本地宏/软件回放」配合配置文件使用。";
     }
 
-    private static string DecodeButtonAction(byte[] args)
+    internal static string DecodeButtonAction(byte[] args)
     {
+        if (args.Length < 6) return "自定义";
         byte fnType = args[3];
         byte len = args[4];
         byte val = args[5];
+        if (fnType == 0x06 && val == 0x06)
+            return "DPI 循环";
         foreach (var (label, stdType, _, stdVal) in RazerStandardActions)
         {
             if (stdType == fnType && (fnType == 0x00 || stdVal == val))

@@ -9,8 +9,9 @@ namespace GearDeck.Core.Providers;
 /// 飞智 Flydigi 手柄与充电底座协议驱动：
 /// - 新一代 VID 0x37D7 (`0x5A 0xA5`)：覆盖 八爪鱼 5 (PID 0x2501)、八爪鱼 6 / 6 Pro (PID 0x2502)、黑武士 5 Pro (PID 0x2401)；
 ///   支持电量/充电状态、板载 1–4 号配置切换 (`0xA1/0xA2`) 及 ForceAdapt 双扳机反馈模式切换 (`0x51`)；
+/// - 八爪鱼 5 扩展协议：硬件开关 (`0x13`)、休眠 (`0x17`)、摇杆精度/灵敏度 (`0x15/0x16`)、RGB 380B 灯效 Blob (`167/168/169/166`)；
 /// - 经典 DInput 协议 (`04B4:2412` / `05 EC` / `05 50 05`)：覆盖 八爪鱼 4 / 黑武士 4 Pro；
-/// - 飞智幻影充电底座 CD2 (`37D7:6001`) 连接状态识别。
+/// - 飞智幻影充电底座 CD2 (`37D7:6001`)：心跳、灯效头与 162 灯动画 Blob 分包写入。
 /// </summary>
 public sealed class FlydigiProvider : ITunablePeripheralProvider
 {
@@ -46,9 +47,6 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
         var results = new List<PeripheralDevice>();
         var all = HidSafe.EnumerateDevices();
 
-        bool hasAwakeController = false;
-        bool hasCd2Dock = false;
-
         var flydigiGroups = all
             .Where(d => d.VendorID == FlydigiVid || (d.VendorID == LegacyDInputVid && d.ProductID == LegacyDInputPid))
             .GroupBy(d => ((ushort)d.VendorID, (ushort)d.ProductID));
@@ -58,7 +56,32 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
             var (vid, pid) = g.Key;
             if (vid == FlydigiVid && pid == DockCd2Pid)
             {
-                hasCd2Dock = true;
+                try
+                {
+                    var (dock, header) = ProbeDock(g);
+                    results.Add(new PeripheralDevice
+                    {
+                        Id = $"flydigi:{FlydigiVid:X4}-{DockCd2Pid:X4}",
+                        VendorId = FlydigiVid,
+                        ProductId = DockCd2Pid,
+                        Name = dock?.ModelName ?? "飞智充电底座 CD2",
+                        Kind = DeviceKind.Controller,
+                        Provider = ProviderName,
+                        Connected = true,
+                        IsSleeping = dock == null,
+                        Transport = "USB",
+                        BatteryPercent = null,
+                        State = BatteryState.Unknown,
+                        Note = dock == null
+                            ? "底座已连接（将接收器/手柄开机连线后可读取八爪鱼 5 / 6 Pro 电量与配置）"
+                            : BuildDockNote(dock, header),
+                        LastUpdated = DateTimeOffset.Now,
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Diag.Log($"Flydigi {FlydigiVid:X4}:{DockCd2Pid:X4}: {ex.Message}");
+                }
                 continue;
             }
 
@@ -67,10 +90,9 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
 
             try
             {
-                var info = ProbeGroupInfo(g, vid, pid);
+                var (info, firmware) = ProbeGroupInfo(g, vid, pid);
                 string cleanName = info?.ModelName ?? GuessModelByPid(vid, pid);
                 bool sleeping = info == null;
-                if (!sleeping) hasAwakeController = true;
 
                 results.Add(new PeripheralDevice
                 {
@@ -85,7 +107,9 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
                     Transport = info?.Transport ?? "2.4G / USB",
                     BatteryPercent = info?.BatteryPercent,
                     State = info?.ChargeState ?? BatteryState.Unknown,
-                    Note = sleeping ? "接收器已连接（手柄关机或休眠中，唤醒手柄即可读取电量与切换板载配置）" : null,
+                    Note = sleeping
+                        ? "接收器已连接（手柄关机或休眠中，唤醒手柄即可读取电量与切换板载配置）"
+                        : (firmware == null ? null : $"固件 v{firmware}"),
                     LastUpdated = DateTimeOffset.Now,
                 });
             }
@@ -93,26 +117,6 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
             {
                 Diag.Log($"Flydigi {vid:X4}:{pid:X4}: {ex.Message}");
             }
-        }
-
-        if (hasCd2Dock && !hasAwakeController)
-        {
-            results.Add(new PeripheralDevice
-            {
-                Id = $"flydigi:{FlydigiVid:X4}-{DockCd2Pid:X4}",
-                VendorId = FlydigiVid,
-                ProductId = DockCd2Pid,
-                Name = "飞智充电底座 CD2",
-                Kind = DeviceKind.Controller,
-                Provider = ProviderName,
-                Connected = true,
-                IsSleeping = true,
-                Transport = "USB",
-                BatteryPercent = null,
-                State = BatteryState.Unknown,
-                Note = "底座已连接（将接收器/手柄开机连线后可读取八爪鱼 5 / 6 Pro 电量与配置）",
-                LastUpdated = DateTimeOffset.Now,
-            });
         }
 
         return results;
@@ -128,11 +132,7 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
         }
 
         if (vid == FlydigiVid && pid == DockCd2Pid)
-        {
-            caps.IsOnline = false;
-            caps.StatusMessage = "当前检测到的是飞智 USB 充电底座（CD2）；请开启八爪鱼 5 / 6 Pro 手柄或将接收器/数据线直连电脑后再调节参数。";
-            return caps;
-        }
+            return QueryDockCapabilities(caps);
 
         var devs = HidSafe.EnumerateDevices(vid, pid);
         var ch = OpenVendorInterface(devs, vid, pid);
@@ -176,6 +176,9 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
                     caps.CurrentPerformanceMode = Math.Clamp(cachedMode, 0, 4);
             }
 
+            if (info.Variant == GenVariant.Apex5V2)
+                PopulateApex5ExtendedCapabilities(caps, ch, devs);
+
             caps.StatusMessage = $"已连接「{info.ModelName}」（{info.Transport}）· 支持 1~4 号板载配置实时切换" +
                                  (caps.SupportedPerformanceModes.Count > 0 ? "与力反馈扳机模式" : "");
             return caps;
@@ -188,7 +191,7 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
             return new DeviceTuningResult(false, "无效的飞智设备 ID。");
 
         if (vid == FlydigiVid && pid == DockCd2Pid)
-            return new DeviceTuningResult(false, "充电底座本身无硬件配置文件，请开启手柄电源后再试。");
+            return ApplyDockSettings(deviceId, update);
 
         var devs = HidSafe.EnumerateDevices(vid, pid);
         var ch = OpenVendorInterface(devs, vid, pid);
@@ -202,6 +205,9 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
                 return new DeviceTuningResult(false, "手柄未在线或处于休眠状态。");
 
             var errors = new List<string>();
+            bool isApex5 = info.Variant == GenVariant.Apex5V2;
+            byte repId = ResolveOutputReportId(ch, devs);
+
             if (update.ActiveOnboardProfile is { } targetSlot)
             {
                 int clamped = Math.Clamp(targetSlot, 0, 3);
@@ -209,10 +215,9 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
                 if (!ok) errors.Add("切换手柄板载配置失败");
             }
 
-            if (update.PerformanceMode is { } triggerMode && info.Variant == GenVariant.Apex5V2)
+            if (update.PerformanceMode is { } triggerMode && isApex5)
             {
-                byte outRid = ResolveOutputReportId(ch, devs);
-                var (leftPkt, rightPkt) = BuildApex5TriggerPresetPair(outRid, triggerMode, ch.OutputLength);
+                var (leftPkt, rightPkt) = BuildApex5TriggerPresetPair(repId, triggerMode, ch.OutputLength);
                 while (ch.Read(3) != null) { }
                 bool okL = ch.WriteOutput(leftPkt);
                 Thread.Sleep(15);
@@ -224,12 +229,503 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
                     LastTriggerModeByDevice[deviceId] = Math.Clamp(triggerMode, 0, 4);
             }
 
+            if (isApex5)
+            {
+                if (update.SleepSeconds is { } sleepSeconds)
+                {
+                    int minutes = (int)Math.Round(Math.Clamp(sleepSeconds, 0, 3600) / 60.0, MidpointRounding.AwayFromZero);
+                    if (!WriteAndAwaitAck(ch, FlydigiExtendedProtocol.BuildApex5SleepCommand(repId, minutes)))
+                        errors.Add("休眠时间写入失败");
+                }
+
+                if (update.FeatureToggle is { } featureToggle)
+                {
+                    if (featureToggle.Key == "pad_grip_sync")
+                        ApplyApex5GripSync(ch, repId, featureToggle.Enabled, errors);
+                    else if (TryResolveApex5ToggleSubId(featureToggle.Key, out byte subId))
+                    {
+                        if (!WriteAndAwaitAck(ch, FlydigiExtendedProtocol.BuildApex5FeatureToggleCommand(repId, subId, featureToggle.Enabled)))
+                            errors.Add($"{featureToggle.Key} 开关写入失败");
+                    }
+                    else
+                        errors.Add($"八爪鱼 5 不支持该开关：{featureToggle.Key}");
+                }
+
+                if (update.FeatureChoice is { } featureChoice)
+                {
+                    bool ok = featureChoice.Key switch
+                    {
+                        "pad_stick_precision" => WriteAndAwaitAck(ch,
+                            FlydigiExtendedProtocol.BuildApex5StickPrecisionCommand(repId, (byte)Math.Clamp(featureChoice.Code, 0, 255))),
+                        "pad_stick_sensitivity" => WriteAndAwaitAck(ch,
+                            FlydigiExtendedProtocol.BuildApex5StickSensitivityCommand(repId, (byte)Math.Clamp(featureChoice.Code, 0, 255))),
+                        _ => false,
+                    };
+                    if (!ok) errors.Add($"八爪鱼 5 不支持该选项：{featureChoice.Key}");
+                }
+
+                if (update.Lighting is { } lighting)
+                    ApplyApex5Lighting(ch, repId, lighting.Mode, lighting.Brightness, errors);
+            }
+
             Thread.Sleep(50);
             var refreshed = QueryCapabilities(deviceId);
             return errors.Count == 0
                 ? new DeviceTuningResult(true, "已写入飞智手柄配置。", refreshed)
                 : new DeviceTuningResult(false, string.Join("；", errors), refreshed);
         }
+    }
+
+    // ── 能力枚举 ────────────────────────────────────────────────────────────────
+
+    private static DeviceTuningCapabilities QueryDockCapabilities(DeviceTuningCapabilities caps)
+    {
+        var devs = HidSafe.EnumerateDevices(FlydigiVid, DockCd2Pid);
+        using var ch = OpenDockInterface(devs);
+        if (ch == null)
+        {
+            caps.IsOnline = false;
+            caps.StatusMessage = "未找到飞智底座 0xFFA0 HID 控制接口，请重新插拔底座后再试。";
+            return caps;
+        }
+
+        var (dock, header) = QueryDockState(ch);
+        caps.IsOnline = true;
+        caps.SupportsLighting = true;
+        caps.MaxLightingBrightness = 100;
+        caps.CurrentLightingMode = header?.Mode ?? 0;
+        caps.CurrentLightingBrightness = header?.Brightness ?? 100;
+
+        var modes = new List<LodOption>
+        {
+            new(0, "关闭"),
+            new(1, "常亮"),
+            new(5, "呼吸"),
+            new(6, "炫彩渐变"),
+            new(8, "彩虹流光"),
+            new(9, "脉冲波纹"),
+            new(4, "斜向流光"),
+            new(7, "波浪渐变"),
+        };
+        if (caps.CurrentLightingMode is 2 or 3)
+            modes.Insert(0, new LodOption(caps.CurrentLightingMode, caps.CurrentLightingMode == 2 ? "默认预设" : "自定义动画"));
+        caps.SupportedLightingModes = modes;
+
+        caps.FeatureToggles =
+        [
+            new("dock_led_sync", "灯光联动", dock?.LedSync ?? false, "底座灯效与手柄灯效保持同步"),
+            new("dock_sleep_charging", "充电熄灯省电", dock?.SleepWhenCharging ?? false, "手柄充满后自动关闭底座灯效"),
+            new("dock_close_sys", "随系统熄灯", dock?.CloseWithSystem ?? false, "关机或锁屏时同步关闭底座灯光"),
+            new("dock_power_anim", "充电灯效展示", dock?.ShowAnimationWhenCharging ?? false, "充电过程中播放呼吸/流动动画"),
+        ];
+
+        caps.StatusMessage = dock == null
+            ? "底座已连接，但未读取到心跳数据（可调节灯效，开关状态可能不准确）。"
+            : $"已连接「{dock.ModelName}」· 支持底座灯效与充电行为调节";
+        return caps;
+    }
+
+    private static void PopulateApex5ExtendedCapabilities(DeviceTuningCapabilities caps, HidChannel ch, IEnumerable<HidDevice> devs)
+    {
+        byte repId = ResolveOutputReportId(ch, devs);
+        var settings = QueryApex5Settings(ch, repId);
+        if (settings != null)
+        {
+            caps.SupportsSleepTimeout = true;
+            caps.MinSleepSeconds = 0;
+            caps.MaxSleepSeconds = 3600;
+            caps.CurrentSleepSeconds = Math.Clamp(settings.SleepMinutes * 60, 0, 3600);
+            caps.SupportedSleepSeconds = [300, 600, 900, 1800, 3600, 0];
+
+            if (settings.SupportsAlwaysOnDisplay)
+                caps.FeatureToggles.Add(new("pad_always_on", "屏幕常亮", settings.AlwaysOnDisplayEnabled, "手柄屏幕保持常亮显示"));
+            if (settings.SupportsStatusBar)
+                caps.FeatureToggles.Add(new("pad_status_bar", "状态栏常亮", settings.StatusBarEnabled, "状态栏图标常亮不熄灭"));
+            if (settings.SupportsQuickSwitch)
+                caps.FeatureToggles.Add(new("pad_quick_switch", "快捷切配置", settings.QuickSwitchEnabled, "手柄快捷键直接切换板载配置"));
+            if (settings.SupportsStickDebounce)
+                caps.FeatureToggles.Add(new("pad_stick_debounce", "摇杆防抖", settings.StickDebounceEnabled, "过滤摇杆中心微小抖动"));
+            if (settings.SupportsAutoCal)
+                caps.FeatureToggles.Add(new("pad_auto_cal", "摇杆自动校准", settings.AutoCalEnabled, "开机自动校准摇杆中心点"));
+            if (settings.SupportsStickRebound)
+                caps.FeatureToggles.Add(new("pad_stick_rebound", "摇杆回弹抑制", settings.StickReboundEnabled, "抑制摇杆松手后的回弹过冲"));
+
+            var precisionOptions = new List<LodOption>
+            {
+                new(1, "8-bit"),
+                new(2, "10-bit"),
+                new(3, "12-bit"),
+                new(6, "14-bit"),
+                new(7, "16-bit"),
+            };
+            if (precisionOptions.All(o => o.Code != settings.StickPrecision))
+                precisionOptions.Add(new LodOption(settings.StickPrecision, $"{settings.StickPrecision}-bit"));
+            caps.ChoiceGroups.Add(new(
+                "pad_stick_precision", "摇杆采样精度", settings.StickPrecision, precisionOptions,
+                "采样位数越高摇杆量化越细腻，但会略微增加功耗"));
+
+            caps.ChoiceGroups.Add(new(
+                "pad_stick_sensitivity", "摇杆中心灵敏度", settings.StickSensitivity,
+                [
+                    new(14, "极快"),
+                    new(15, "快"),
+                    new(16, "偏快"),
+                    new(17, "中"),
+                    new(18, "偏慢"),
+                    new(19, "慢"),
+                    new(20, "极慢"),
+                ],
+                "调整摇杆中心死区附近的响应速度"));
+        }
+
+        var blob = ReadApex5Blob(ch, repId);
+        caps.SupportsLighting = true;
+        var lightingModes = new List<LodOption>
+        {
+            new(0, "关闭"),
+            new(4, "单色常亮"),
+            new(3, "呼吸"),
+            new(1, "流光"),
+            new(2, "旋转"),
+            new(6, "彩虹"),
+            new(7, "波浪"),
+            new(8, "闪烁"),
+        };
+        int currentMode = blob?[8] ?? 0;
+        if (lightingModes.All(o => o.Code != currentMode))
+            lightingModes.Add(new LodOption(currentMode, $"当前模式 {currentMode}"));
+        caps.SupportedLightingModes = lightingModes;
+        caps.CurrentLightingMode = currentMode;
+        caps.CurrentLightingBrightness = blob?[6] ?? 100;
+
+        caps.FeatureToggles.Add(new(
+            "pad_grip_sync", "震动灯光联动", blob != null && blob[9] == 1,
+            "手柄震动反馈时同步触发灯光效果"));
+    }
+
+    // ── 底座写入 ────────────────────────────────────────────────────────────────
+
+    private static DeviceTuningResult ApplyDockSettings(string deviceId, DeviceTuningUpdate update)
+    {
+        var devs = HidSafe.EnumerateDevices(FlydigiVid, DockCd2Pid);
+        using var ch = OpenDockInterface(devs);
+        if (ch == null)
+            return new DeviceTuningResult(false, "无法打开飞智底座 HID 控制通道。");
+
+        var errors = new List<string>();
+
+        if (update.FeatureToggle is { } toggle)
+        {
+            byte cmdId = toggle.Key switch
+            {
+                "dock_sleep_charging" => 17,
+                "dock_led_sync" => 18,
+                "dock_close_sys" => 19,
+                "dock_power_anim" => 25,
+                _ => 0,
+            };
+            if (cmdId == 0)
+                errors.Add($"底座不支持该开关：{toggle.Key}");
+            else if (!WriteAndAwaitAck(ch, FlydigiExtendedProtocol.BuildDockSwitchCommand(cmdId, toggle.Enabled)))
+                errors.Add($"{toggle.Key} 开关写入失败");
+        }
+
+        if (update.Lighting is { } lighting)
+        {
+            int mode = Math.Max(0, lighting.Mode);
+            int brightness = Math.Clamp(lighting.Brightness, 0, 100);
+            if (brightness <= 0)
+            {
+                mode = 0;
+                brightness = 1;
+            }
+
+            if (mode is 2 or 3)
+                return new DeviceTuningResult(
+                    false,
+                    "当前灯效为预设/自定义动画，请在常亮、呼吸、渐变、彩虹、脉冲或流光中重新选择后再调节亮度。",
+                    QueryDockCapabilities(new DeviceTuningCapabilities { DeviceId = deviceId }));
+
+            var (_, header) = QueryDockState(ch);
+            var blob = FlydigiExtendedProtocol.SerializeDockLedBlob((byte)mode, brightness, header?.Colours);
+            bool ok = true;
+            foreach (var packet in FlydigiExtendedProtocol.BuildDockLedWritePackets(blob))
+            {
+                if (WriteAndAwaitAck(ch, packet, 800)) continue;
+                ok = false;
+                break;
+            }
+            if (!ok) errors.Add("底座灯效写入失败");
+        }
+
+        Thread.Sleep(50);
+        var refreshed = QueryDockCapabilities(new DeviceTuningCapabilities { DeviceId = deviceId });
+        return errors.Count == 0
+            ? new DeviceTuningResult(true, "已写入飞智底座配置。", refreshed)
+            : new DeviceTuningResult(false, string.Join("；", errors), refreshed);
+    }
+
+    private static string BuildDockNote(FlydigiExtendedProtocol.DockInfoParsed dock, FlydigiExtendedProtocol.DockLedHeader? header)
+    {
+        string fw = dock.FirmwareVersion == null ? "未知" : dock.FirmwareVersion;
+        string mode = DockModeName(header?.Mode ?? 0);
+        int brightness = header?.Brightness ?? 0;
+        string switches = $"联动{(dock.LedSync ? "开" : "关")}/熄灯{(dock.SleepWhenCharging ? "开" : "关")}" +
+                          $"/随系统{(dock.CloseWithSystem ? "开" : "关")}/充电动画{(dock.ShowAnimationWhenCharging ? "开" : "关")}";
+        return $"固件 v{fw} · {mode} {brightness}% · {switches}";
+    }
+
+    private static string DockModeName(int mode) => mode switch
+    {
+        1 => "常亮",
+        2 => "默认预设",
+        3 => "自定义动画",
+        4 => "斜向流光",
+        5 => "呼吸",
+        6 => "炫彩渐变",
+        7 => "波浪渐变",
+        8 => "彩虹流光",
+        9 => "脉冲波纹",
+        _ => "关闭",
+    };
+
+    // ── 八爪鱼 5 扩展写入 ───────────────────────────────────────────────────────
+
+    private static bool TryResolveApex5ToggleSubId(string key, out byte subId)
+    {
+        subId = key switch
+        {
+            "pad_always_on" => 9,
+            "pad_status_bar" => 8,
+            "pad_quick_switch" => 1,
+            "pad_stick_debounce" => 5,
+            "pad_auto_cal" => 6,
+            "pad_stick_rebound" => 7,
+            _ => 0,
+        };
+        return subId != 0;
+    }
+
+    private static void ApplyApex5GripSync(HidChannel ch, byte repId, bool enabled, List<string> errors)
+    {
+        var blob = ReadApex5Blob(ch, repId);
+        if (blob == null)
+        {
+            errors.Add("读取震动灯光联动状态失败");
+            return;
+        }
+
+        var oldBlob = (byte[])blob.Clone();
+        blob[2] = 0; // ClickFeedback 保持 0 防止锁帧
+        blob[9] = (byte)(enabled ? 1 : 0);
+
+        var status = QueryApex5Versions(ch, repId);
+        int slot = status?.ActiveSlot ?? 0;
+        ushort tag = status?.SlotVersions[slot] ?? 0;
+
+        if (!WriteApex5Blob(ch, repId, 0, oldBlob, blob))
+        {
+            errors.Add("震动灯光联动写入失败");
+            return;
+        }
+        if (!WriteAndAwaitAck(ch, FlydigiExtendedProtocol.BuildApex5SaveConfigCommand(repId, tag), 3000))
+            errors.Add("保存震动灯光联动失败");
+    }
+
+    private static void ApplyApex5Lighting(HidChannel ch, byte repId, int mode, int brightness, List<string> errors)
+    {
+        var blob = ReadApex5Blob(ch, repId);
+        if (blob == null)
+        {
+            errors.Add("读取手柄灯效数据失败");
+            return;
+        }
+
+        var oldBlob = (byte[])blob.Clone();
+        var status = QueryApex5Versions(ch, repId);
+        int slot = status?.ActiveSlot ?? 0;
+        ushort tag = status?.SlotVersions[slot] ?? 0;
+
+        FlydigiExtendedProtocol.ApplyApex5LedEffect(blob, (byte)Math.Max(0, mode), brightness);
+        if (!WriteApex5Blob(ch, repId, 0, oldBlob, blob))
+        {
+            errors.Add("手柄灯效写入失败");
+            return;
+        }
+
+        if (!WriteAndAwaitAck(ch, FlydigiExtendedProtocol.BuildApex5SaveConfigCommand(repId, tag), 3000))
+            errors.Add("保存手柄灯效失败");
+    }
+
+    // ── 底座 / 八爪鱼 5 查询 ────────────────────────────────────────────────────
+
+    private static (FlydigiExtendedProtocol.DockInfoParsed? Info, FlydigiExtendedProtocol.DockLedHeader? Header) QueryDockState(HidChannel ch)
+    {
+        for (int i = 0; i < 4; i++)
+            if (ch.Read(5) == null) break;
+
+        FlydigiExtendedProtocol.DockInfoParsed? info = null;
+        if (ch.WriteOutput(FlydigiExtendedProtocol.BuildDockCommand(1, [])))
+        {
+            var deadline = Environment.TickCount64 + 400;
+            while (Environment.TickCount64 < deadline)
+            {
+                var reply = ch.Read(70);
+                if (reply == null) continue;
+                if (FlydigiExtendedProtocol.ParseDockHeartbeat(reply) is { } dock)
+                {
+                    info = dock;
+                    break;
+                }
+            }
+        }
+
+        FlydigiExtendedProtocol.DockLedHeader? header = null;
+        if (ch.WriteOutput(FlydigiExtendedProtocol.BuildDockCommand(20, [])))
+        {
+            var deadline = Environment.TickCount64 + 400;
+            while (Environment.TickCount64 < deadline)
+            {
+                var reply = ch.Read(70);
+                if (reply == null) continue;
+                if (FlydigiExtendedProtocol.ParseDockLedHeader(reply) is { } led)
+                {
+                    header = led;
+                    break;
+                }
+            }
+        }
+
+        return (info, header);
+    }
+
+    private static (FlydigiExtendedProtocol.DockInfoParsed? Info, FlydigiExtendedProtocol.DockLedHeader? Header) ProbeDock(IEnumerable<HidDevice> group)
+    {
+        using var ch = OpenDockInterface(group);
+        return ch == null
+            ? (null, null)
+            : QueryDockState(ch);
+    }
+
+    private static FlydigiExtendedProtocol.Apex5HardwareSettings? QueryApex5Settings(HidChannel ch, byte repId)
+    {
+        for (int i = 0; i < 4; i++)
+            if (ch.Read(5) == null) break;
+
+        var command = BuildApex5Command(repId, 3, []);
+        if (ch.OutputLength > command.Length) Array.Resize(ref command, ch.OutputLength);
+        if (!ch.WriteOutput(command)) return null;
+
+        var deadline = Environment.TickCount64 + 400;
+        while (Environment.TickCount64 < deadline)
+        {
+            var reply = ch.Read(70);
+            if (reply == null) continue;
+            if (FlydigiExtendedProtocol.ParseApex5HardwareSettings(reply) is { } settings)
+                return settings;
+        }
+        return null;
+    }
+
+    private static byte[]? ReadApex5Blob(HidChannel ch, byte repId)
+    {
+        for (int i = 0; i < 4; i++)
+            if (ch.Read(5) == null) break;
+
+        var command = BuildApex5Command(repId, 167, [0, (byte)FlydigiExtendedProtocol.Apex5BlobPacketBytes]);
+        if (ch.OutputLength > command.Length) Array.Resize(ref command, ch.OutputLength);
+        if (!ch.WriteOutput(command)) return null;
+
+        var blob = new byte[FlydigiExtendedProtocol.Apex5BlobLength];
+        var received = new bool[FlydigiExtendedProtocol.Apex5BlobLength / FlydigiExtendedProtocol.Apex5BlobPacketBytes];
+        int count = 0;
+        var deadline = Environment.TickCount64 + 1200;
+
+        while (Environment.TickCount64 < deadline && count < received.Length)
+        {
+            var reply = ch.Read(80);
+            if (reply == null) continue;
+            if (!FlydigiExtendedProtocol.TryParseBlobPacket(reply, 167, out int total, out int index, out _, out var payload))
+                continue;
+            if (total <= 0 || index < 0 || index >= received.Length || received[index])
+                continue;
+
+            int offset = index * FlydigiExtendedProtocol.Apex5BlobPacketBytes;
+            int length = Math.Min(payload.Length, blob.Length - offset);
+            if (length <= 0) continue;
+            payload.AsSpan(0, length).CopyTo(blob.AsSpan(offset));
+            received[index] = true;
+            count++;
+        }
+
+        return count == received.Length ? blob : null;
+    }
+
+    private static (int ActiveSlot, ushort[] SlotVersions)? QueryApex5Versions(HidChannel ch, byte repId)
+    {
+        for (int i = 0; i < 4; i++)
+            if (ch.Read(5) == null) break;
+
+        var command = BuildApex5Command(repId, 161, []);
+        if (ch.OutputLength > command.Length) Array.Resize(ref command, ch.OutputLength);
+        if (!ch.WriteOutput(command)) return null;
+
+        var deadline = Environment.TickCount64 + 400;
+        while (Environment.TickCount64 < deadline)
+        {
+            var reply = ch.Read(70);
+            if (reply == null) continue;
+            if (FlydigiExtendedProtocol.ParseProfileStatusWithVersions(reply) is { } status)
+                return status;
+        }
+        return null;
+    }
+
+    private static bool WriteApex5Blob(HidChannel ch, byte repId, byte configId, byte[]? oldBlob, byte[] newBlob)
+    {
+        foreach (var packet in FlydigiExtendedProtocol.BuildApex5LedWriteRuns(repId, configId, oldBlob, newBlob))
+        {
+            if (!WriteAndAwaitAck(ch, packet, 500))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool WriteAndAwaitAck(HidChannel ch, byte[] packet, int timeoutMs = 400)
+    {
+        for (int i = 0; i < 3; i++)
+            if (ch.Read(4) == null) break;
+
+        if (ch.OutputLength > packet.Length) Array.Resize(ref packet, ch.OutputLength);
+        if (!ch.WriteOutput(packet)) return false;
+        byte cmd = packet[3];
+
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (Environment.TickCount64 < deadline)
+        {
+            var reply = ch.Read(60);
+            if (reply == null) continue;
+            var frame = FlydigiExtendedProtocol.SliceFrame(reply);
+            if (frame.Length >= 3 && frame[2] == cmd)
+                return true;
+        }
+        return false;
+    }
+
+    private static HidChannel? OpenDockInterface(IEnumerable<HidDevice> devs)
+    {
+        var sorted = devs
+            .Where(d => HidSafe.MaxOutputLen(d) >= 32)
+            .OrderByDescending(d => HidSafe.PrimaryUsage(d).UsagePage == 0xFFA0 ? 2 : 0)
+            .ThenByDescending(d => HidSafe.MaxOutputLen(d))
+            .ToList();
+
+        foreach (var d in sorted)
+        {
+            var ch = HidChannel.TryOpen(d);
+            if (ch != null) return ch;
+        }
+        return null;
     }
 
     private static HidChannel? OpenVendorInterface(IEnumerable<HidDevice> devs, ushort vid, ushort pid)
@@ -248,14 +744,21 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
         return null;
     }
 
-    private static FlydigiInfoParsed? ProbeGroupInfo(IEnumerable<HidDevice> group, ushort vid, ushort pid)
+    private static (FlydigiInfoParsed? Info, string? Firmware) ProbeGroupInfo(IEnumerable<HidDevice> group, ushort vid, ushort pid)
     {
         using var ch = OpenVendorInterface(group, vid, pid);
-        return ch == null ? null : QueryInfo(ch, vid, pid);
+        if (ch == null) return (null, null);
+
+        var info = QueryInfo(ch, vid, pid, out string? firmware);
+        return info == null ? (null, null) : (info, firmware);
     }
 
     private static FlydigiInfoParsed? QueryInfo(HidChannel ch, ushort vid, ushort pid)
+        => QueryInfo(ch, vid, pid, out _);
+
+    private static FlydigiInfoParsed? QueryInfo(HidChannel ch, ushort vid, ushort pid, out string? firmware)
     {
+        firmware = null;
         for (int i = 0; i < 6; i++)
             if (ch.Read(5) == null) break;
 
@@ -286,7 +789,10 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
                 {
                     var r = ch.Read(70);
                     if (r != null && ParseApex6InfoReply(r) is { } a6)
+                    {
+                        firmware = FlydigiExtendedProtocol.ParseApex5FirmwareVersion(r);
                         return a6;
+                    }
                 }
             }
         }
@@ -301,8 +807,16 @@ public sealed class FlydigiProvider : ITunablePeripheralProvider
             {
                 var r = ch.Read(70);
                 if (r == null) continue;
-                if (ParseApex6InfoReply(r) is { } a6) return a6;
-                if (ParseApex5InfoReply(r) is { } a5) return a5;
+                if (ParseApex6InfoReply(r) is { } a6)
+                {
+                    firmware = FlydigiExtendedProtocol.ParseApex5FirmwareVersion(r);
+                    return a6;
+                }
+                if (ParseApex5InfoReply(r) is { } a5)
+                {
+                    firmware = FlydigiExtendedProtocol.ParseApex5FirmwareVersion(r);
+                    return a5;
+                }
             }
         }
         return null;

@@ -105,6 +105,7 @@ public partial class MainWindow : AppWindow
                 Application.Current.ActualThemeVariantChanged -= OnSoftwareThemeChanged;
             try { PageHost.Content = null; } catch { }
             _pages.Clear();
+            DeviceImageService.ClearBitmapCache();
             if (ReferenceEquals(Instance, this))
                 Instance = null;
         };

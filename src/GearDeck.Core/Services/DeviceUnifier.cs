@@ -16,75 +16,12 @@ public sealed record DeviceUnificationResult(
 /// </summary>
 public static partial class DeviceUnifier
 {
-    private static readonly (ushort VendorId, ushort WiredPid, ushort WirelessPid)[] KnownTransportPairs =
-    [
-        // Logitech
-        (0x046D, 0xC0A9, 0xC54F), // PRO X3 SUPERSTRIKE (USB vs LIGHTSPEED 2.4G)
-
-        // Razer
-        (0x1532, 0x00C0, 0x00C1), // Viper V3 Pro
-        (0x1532, 0x00B6, 0x00B7), // DeathAdder V3 Pro
-        (0x1532, 0x00A5, 0x00A6), // Viper V2 Pro
-        (0x1532, 0x00AA, 0x00AB), // Basilisk V3 Pro
-        (0x1532, 0x00B2, 0x00B3), // DeathAdder V3 HyperSpeed
-        (0x1532, 0x007A, 0x007B), // Viper Ultimate
-        (0x1532, 0x007C, 0x007D), // DeathAdder V2 Pro
-        (0x1532, 0x0086, 0x0088), // Basilisk Ultimate
-
-        // Angry Miao
-        (0x0E8D, 0x0880, 0x0703), // AM Infinity .97
-        (0x0E8D, 0x0881, 0x0704), // AM Infinity .100R2
-        (0x3151, 0x402A, 0x5007), // AM Infinity Mouse (AM30)
-        (0x3151, 0x3010, 0x5007), // AM Infinity Wired vs Dongle
-
-        // AULA
-        (0x38A6, 0x2F0C, 0x2F1A), // AULA 昆仑 L5 Ultra
-        (0x258A, 0x0136, 0x0138), // AULA SC380 Pro
-
-        // ROG
-        (0x0B05, 0x1B78, 0x1B7A), // ROG 游侠 2 RX 98 无线
-        (0x0B05, 0x1AAE, 0x1AB0), // ROG 游侠 2 98 无线
-        (0x0B05, 0x1B04, 0x1B06), // ROG 魔导士 RX Low Profile
-        (0x0B05, 0x193C, 0x193E), // ROG Falchion
-        (0x0B05, 0x1A83, 0x1A85), // ROG Azoth
-        (0x0B05, 0x1B3F, 0x1B42), // ROG Azoth Extreme
-        (0x0B05, 0x1CEF, 0x1CF1), // ROG Azoth Extreme SE
-        (0x0B05, 0x1C24, 0x1C25), // ROG Azoth X
-        (0x0B05, 0x1B63, 0x1B65), // ROG Harpe Ace Mini
-        (0x0B05, 0x1A92, 0x1A94), // ROG Harpe Ace Aim Lab
-        (0x0B05, 0x1B16, 0x1B1A), // ROG Keris II Ace
-        (0x0B05, 0x1B18, 0x1B1A), // ROG Keris II Ace
-        (0x0B05, 0x1A66, 0x1A68), // ROG Keris Wireless Aimpoint
-        (0x0B05, 0x1A66, 0x1A6A), // ROG Keris Wireless Aimpoint
-        (0x0B05, 0x1C0C, 0x1C0E), // ROG Keris II Origin
-        (0x0B05, 0x1A70, 0x1A72), // ROG Gladius III Aimpoint
-        (0x0B05, 0x197D, 0x197F), // ROG Gladius III Wireless
-        (0x0B05, 0x1A18, 0x1A1A), // ROG Chakram X
-
-        // Lamzu
-        (0x37B0, 0x0007, 0x0008),
-        (0x37B0, 0x0009, 0x000A),
-
-        // Darmoshark
-        (0x1915, 0x0814, 0x0801), // Darmoshark AIR28 (USB vs 8KPL 2.4G)
-    ];
-
-    private static readonly (ushort WiredVid, ushort WiredPid, ushort WirelessVid, ushort WirelessPid)[] CrossVidTransportPairs =
-    [
-        // MLOONG
-        (0xA8A4, 0x2255, 0xA8A5, 0x2255), // MX301 PRO / V2
-        (0xA8A4, 0xFB36, 0xA8A5, 0xFB35), // MX301 PRO X
-
-        // LEOBOG
-        (0x258A, 0x010C, 0x3554, 0xFA09), // Hi98C Pro USB-C <-> 2.4G
-        (0x258A, 0x010C, 0x3554, 0xFA07), // Hi98C Pro USB-C <-> Bluetooth
-    ];
-
     private static readonly HashSet<string> NoiseTokens = new(StringComparer.OrdinalIgnoreCase)
     {
         "logitech", "razer", "wlmouse", "lamzu", "atk", "vxe", "vgn", "mchose",
         "angry", "miao", "angrymiao", "aula", "rog", "asus", "flydigi",
         "darmoshark", "moji", "8kpl",
+        "teevolution", "teevo", "rapidsync", "vancer", "gretxa", "btl",
         "corsair", "steelseries", "hyperx", "sony",
         "wired", "wireless", "dongle", "receiver", "omni", "lightspeed", "hyperpolling",
         "8k", "4k", "2.4g", "2.4ghz", "usb", "bt", "bluetooth",
@@ -97,58 +34,16 @@ public static partial class DeviceUnifier
     ];
 
     public static bool IsKnownTransportPair(ushort vid, ushort wiredPid, ushort wirelessPid)
-        => IsKnownTransportPair(vid, wiredPid, vid, wirelessPid);
+        => DeviceRegistry.IsKnownTransportPair(vid, wiredPid, vid, wirelessPid);
 
     public static bool IsKnownTransportPair(ushort wiredVid, ushort wiredPid, ushort wirelessVid, ushort wirelessPid)
-    {
-        if (wiredVid == wirelessVid)
-        {
-            foreach (var pair in KnownTransportPairs)
-            {
-                if (pair.VendorId == wiredVid && pair.WiredPid == wiredPid && pair.WirelessPid == wirelessPid)
-                    return true;
-            }
-        }
-        foreach (var pair in CrossVidTransportPairs)
-        {
-            if (pair.WiredVid == wiredVid && pair.WiredPid == wiredPid &&
-                pair.WirelessVid == wirelessVid && pair.WirelessPid == wirelessPid)
-                return true;
-        }
-        return false;
-    }
+        => DeviceRegistry.IsKnownTransportPair(wiredVid, wiredPid, wirelessVid, wirelessPid);
 
     public static bool IsKnownWiredPid(ushort? vid, ushort? pid)
-    {
-        if (vid is not { } v || pid is not { } p) return false;
-        foreach (var pair in KnownTransportPairs)
-        {
-            if (pair.VendorId == v && pair.WiredPid == p)
-                return true;
-        }
-        foreach (var pair in CrossVidTransportPairs)
-        {
-            if (pair.WiredVid == v && pair.WiredPid == p)
-                return true;
-        }
-        return false;
-    }
+        => DeviceRegistry.IsKnownWiredPid(vid, pid);
 
     public static bool IsKnownWirelessPid(ushort? vid, ushort? pid)
-    {
-        if (vid is not { } v || pid is not { } p) return false;
-        foreach (var pair in KnownTransportPairs)
-        {
-            if (pair.VendorId == v && pair.WirelessPid == p)
-                return true;
-        }
-        foreach (var pair in CrossVidTransportPairs)
-        {
-            if (pair.WirelessVid == v && pair.WirelessPid == p)
-                return true;
-        }
-        return false;
-    }
+        => DeviceRegistry.IsKnownWirelessPid(vid, pid);
 
     public static string NormalizeModelKey(string? name)
     {
@@ -354,8 +249,15 @@ public static partial class DeviceUnifier
             : wireless.Transport;
 
         string? mergedNote = wiredActive ? wired.Note : wireless.Note;
-        if (wiredActive && !string.IsNullOrWhiteSpace(wireless.Note) &&
-            wireless.Note.Contains("备用电池仓", StringComparison.Ordinal))
+        if (wiredActive && wireless.CaseBatteryPercent is { } dockPct)
+        {
+            string dockNote = $"接收器备用电池仓 {dockPct}%" + (wireless.CaseCharging ? "⚡" : "");
+            mergedNote = string.IsNullOrWhiteSpace(wired.Note)
+                ? dockNote
+                : $"{wired.Note} · {dockNote}";
+        }
+        else if (wiredActive && !string.IsNullOrWhiteSpace(wireless.Note) &&
+                 wireless.Note.Contains("备用电池仓", StringComparison.Ordinal))
         {
             mergedNote = string.IsNullOrWhiteSpace(wired.Note)
                 ? wireless.Note
