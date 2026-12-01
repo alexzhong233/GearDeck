@@ -64,6 +64,9 @@ public static partial class DeviceUnifier
         // Lamzu
         (0x37B0, 0x0007, 0x0008),
         (0x37B0, 0x0009, 0x000A),
+
+        // Darmoshark
+        (0x1915, 0x0814, 0x0801), // Darmoshark AIR28 (USB vs 8KPL 2.4G)
     ];
 
     private static readonly (ushort WiredVid, ushort WiredPid, ushort WirelessVid, ushort WirelessPid)[] CrossVidTransportPairs =
@@ -81,6 +84,7 @@ public static partial class DeviceUnifier
     {
         "logitech", "razer", "wlmouse", "lamzu", "atk", "vxe", "vgn", "mchose",
         "angry", "miao", "angrymiao", "aula", "rog", "asus", "flydigi",
+        "darmoshark", "moji", "8kpl",
         "corsair", "steelseries", "hyperx", "sony",
         "wired", "wireless", "dongle", "receiver", "omni", "lightspeed", "hyperpolling",
         "8k", "4k", "2.4g", "2.4ghz", "usb", "bt", "bluetooth",

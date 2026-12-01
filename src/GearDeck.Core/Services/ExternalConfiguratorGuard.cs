@@ -80,6 +80,8 @@ public static class ExternalConfiguratorGuard
         "MLOONG",
         "mloongplanet",
         "LEOBOG",
+        "Darmoshark",
+        "达摩鲨",
     ];
 
     private static long _manualPauseUntilTicks;

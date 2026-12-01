@@ -1,6 +1,6 @@
 # GearDeck · 跨平台外设控制与监控中心
 
-基于 **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI** 构建的 **Windows & macOS** 轻量外设控制中心：Windows 11 Mica / macOS AcrylicBlur 毛玻璃质感、22 个原生 HID Provider 参数调校、按游戏与前台窗口自动切配置、19 款 FPS 灵敏度换算、鼠标宏中心（软件宏 + 部分设备板载硬件宏）、系统监控与纯 Win32 + SkiaSharp 超轻量任务栏贴片。
+基于 **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI** 构建的 **Windows & macOS** 轻量外设控制中心：Windows 11 Mica / macOS AcrylicBlur 毛玻璃质感、23 个原生 HID Provider 参数调校、按游戏与前台窗口自动切配置、19 款 FPS 灵敏度换算、鼠标宏中心（软件宏 + 部分设备板载硬件宏）、系统监控与纯 Win32 + SkiaSharp 超轻量任务栏贴片。
 
 - **GitHub 仓库**：https://github.com/alexzhong233/GearDeck
 - **下载安装（Releases）**：https://github.com/alexzhong233/GearDeck/releases
@@ -38,6 +38,7 @@
 | ATK / VXE / VGN | Compx `0x08` + BITMOUSE 64B `0x72`（接收器型号持久化） | ⚙️ 仅支持软件宏 | ✅ 已验证 |
 | 迈从 MCHOSE / 怒喵 Angry Miao | MCHOSE V2/V3 与 Airoha RACE（`0E8D:0703`） | ⚙️ 仅支持软件宏 | ✅ 已实现 |
 | 名龙星球 MLOONG / LEOBOG | MLOONG 64B & `0x08`；LEOBOG `Hi98C Pro` 有线/无线调参与改键 | ⚙️ 仅支持软件宏 | ✅ 已验证 |
+| 达摩鲨 Darmoshark | `dms_v2` `0xFF0A` 协议（Air28 `1915:0814` / `8KPL Receiver 1915:0801` 双模自动归一与全参数调校） | ⚙️ 仅支持软件宏 & 按键重映射 | ✅ 已验证 |
 | ROG / 索尼 Sony / Audeze / SteelSeries / 飞智 / 海盗船 / HyperX | Aura/OMNI、INZONE Buds & PULSE 3D、Maxwell、Nova 5/7+、八爪鱼/黑武士、Bragi | — | ✅ 已验证 |
 | 手柄与蓝牙通用设备 | Windows XInput / DualSense / Switch Pro + Win32 SetupAPI & macOS `ioreg` 电量 | — | ✅ 已实现 |
 
@@ -66,7 +67,7 @@
 
 | 功能模块 | Windows 10/11 | macOS 12+ |
 | --- | --- | --- |
-| 外设 HID 发现与调参（22 个 Provider） | ✅ 完整支持 | ✅ IOHID + `ioreg` 蓝牙电量 |
+| 外设 HID 发现与调参（23 个 Provider） | ✅ 完整支持 | ✅ IOHID + `ioreg` 蓝牙电量 |
 | 19 款 FPS 灵敏度换算 & 诊断日志 | ✅ 完整支持 | ✅ 完整支持 |
 | 前台应用 / 游戏识别自动切配置 | ✅ Win32 + 全屏独占判定 | ✅ `NSWorkspace` 原生进程检测 + `/Applications` & Steam 扫描 |
 | 状态栏驻留 & 实时电量展示 | ✅ Win32 托盘 + 纯 Win32 任务栏贴片 | ✅ 原生菜单栏平铺 / 分组图标 + 系统监控摘要 |

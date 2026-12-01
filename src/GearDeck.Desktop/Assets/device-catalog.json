@@ -44,6 +44,9 @@
     { "vid": "093a", "pid": "eb02", "brand": "Ninjutso", "model": "Ninjutso Sora V3 Wireless", "kind": "Mouse", "transport": "2.4G", "protocol": "openmouse" },
     { "vid": "093a", "pid": "eb03", "brand": "Ninjutso", "model": "Ninjutso Sora V2", "kind": "Mouse", "transport": "2.4G", "protocol": "openmouse" },
 
+    { "vid": "1915", "pid": "0801", "brand": "Darmoshark", "model": "Darmoshark 8KPL 8K Receiver", "kind": "Mouse", "transport": "2.4G", "protocol": "darmoshark" },
+    { "vid": "1915", "pid": "0814", "brand": "Darmoshark", "model": "Darmoshark AIR28", "kind": "Mouse", "transport": "USB", "protocol": "darmoshark" },
+
     { "vid": "361d", "pid": "0100", "brand": "Finalmouse", "model": "Finalmouse UltralightX", "kind": "Mouse", "transport": "2.4G", "protocol": "openmouse" },
     { "vid": "361d", "pid": "0101", "brand": "Finalmouse", "model": "Finalmouse UltralightX (Wired)", "kind": "Mouse", "transport": "USB", "protocol": "openmouse" },
     { "vid": "361d", "pid": "0102", "brand": "Finalmouse", "model": "Finalmouse UltralightX (Wired)", "kind": "Mouse", "transport": "USB", "protocol": "openmouse" },

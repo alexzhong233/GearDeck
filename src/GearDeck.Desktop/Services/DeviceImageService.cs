@@ -101,6 +101,7 @@ public static class DeviceImageService
         new("cloud_wooting_kb", "Wooting / Keychron Custom Keyboard (Piper)", "Keyboard", "usb:31e3:;usb:3434:;wooting;keychron;nuphy;drunkdeer", $"{PiperSvgBaseUrl}logitech-g-pro-keyboard.svg", true),
         new("cloud_mloong_mx301", "MLOONG MX301 PRO", "MLOONG", "usb:a8a5:2255;mloong;mx301;mx-301", "https://hub.mloongplanet.com/old/mx-301.webp", false),
         new("cloud_leobog_hi98", "LEOBOG Hi98 / Hi98C Pro", "LEOBOG", "usb:3554:fa09;leobog;hi98;hi98c", "https://cdn.shopify.com/s/files/1/0607/1563/0808/files/Leobog-Hi98-hi98c-pro-Wireless-aluminum-trimode-Mechanical-Keyboard-assembled-blue-buy_7c0463f4-af7f-4b5c-8609-63b1f22c1252.png?v=1761868124", false),
+        new("cloud_darmoshark_air28", "Darmoshark AIR28 达摩鲨", "Darmoshark", "usb:1915:0814;usb:1915:0801;darmoshark;air28;8kpl", "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png", false),
     ];
 
     private static readonly HashSet<string> LegacyDeprecatedBuiltInRuleIds = new(StringComparer.OrdinalIgnoreCase)

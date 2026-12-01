@@ -19,6 +19,14 @@ internal static class WidgetLayoutRules
         "TopLevelWindowForOverflowXamlIsland",
         "ForegroundStaging",
         "NotifyIconOverflowWindow",
+        "Shell_InputSwitchTopLevelWindow",
+    };
+
+    private static readonly HashSet<string> ExcludedFullscreenProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "StartMenuExperienceHost",
+        "SearchHost",
+        "ShellExperienceHost",
     };
 
     /// <summary>
@@ -81,13 +89,21 @@ internal static class WidgetLayoutRules
         bool isCloaked,
         int fgLeft, int fgTop, int fgRight, int fgBottom,
         int monLeft, int monTop, int monRight, int monBottom,
-        bool isMaximized = false)
+        bool isMaximized = false,
+        string? processName = null)
     {
         if (!isVisible || isCloaked || sameProcessAsTray)
             return false;
 
         if (!string.IsNullOrEmpty(className) && ExcludedFullscreenClasses.Contains(className))
             return false;
+
+        if (!string.IsNullOrWhiteSpace(processName))
+        {
+            string normalized = Path.GetFileNameWithoutExtension(processName.Replace('\\', '/'));
+            if (ExcludedFullscreenProcesses.Contains(normalized))
+                return false;
+        }
 
         if ((exStyle & (WsExToolWindow | WsExTransparent | WsExNoActivate)) != 0)
             return false;

@@ -183,6 +183,7 @@ public static class VendorDriverCatalog
     private static readonly WebDriverInfo PulsarWeb = new("pulsar", "打开 Pulsar Bibimbap", "https://bibimbap.pulsar.gg");
     private static readonly WebDriverInfo ScyroxWeb = new("scyrox", "打开 Scyrox 网页驱动", "https://scyrox.net");
     private static readonly WebDriverInfo MloongWeb = new("mloong", "打开 MLOONG HUB 网页驱动", "https://hub.mloongplanet.com/");
+    private static readonly WebDriverInfo DarmosharkWeb = new("darmoshark", "打开达摩鲨网页驱动", "https://www.darmoshark.cc/");
     private static readonly WebDriverInfo NinjutsoWeb = new("ninjutso", "打开 Ninjutso NinjaForce", "https://ninjaforce.co");
     private static readonly WebDriverInfo FinalmouseWeb = new("finalmouse", "打开 Finalmouse XPANEL", "https://xpanel.finalmouse.com");
     private static readonly WebDriverInfo RapooWeb = new("rapoo", "打开雷柏官方驱动页", "https://www.rapoo.cn/downloadcenter");
@@ -282,6 +283,9 @@ public static class VendorDriverCatalog
 
         if (vid is 0xA8A4 or 0xA8A5 || id.StartsWith("mloong:") || prov.Contains("mloong") || name.Contains("mx301") || name.Contains("mloong"))
             return new VendorDriverLinks(null, MloongWeb);
+
+        if (id.StartsWith("darmoshark:") || prov.Contains("darmoshark") || name.Contains("darmoshark") || name.Contains("air28") || name.Contains("达摩鲨"))
+            return new VendorDriverLinks(null, DarmosharkWeb);
 
         if ((vid is 0x258A or 0x3554 && (id.StartsWith("leobog:") || name.Contains("leobog") || name.Contains("hi98"))) ||
             id.StartsWith("leobog:") || prov.Contains("leobog"))

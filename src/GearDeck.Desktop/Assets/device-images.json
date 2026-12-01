@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "rules": [
     {
       "id": "logi_pro_x3_superstrike_name",
@@ -765,6 +765,31 @@
       "kind": "Keyboard",
       "preset": "fallback_keyboard",
       "cloudUrl": "https://cdn.shopify.com/s/files/1/0607/1563/0808/files/Leobog-Hi98-hi98c-pro-Wireless-aluminum-trimode-Mechanical-Keyboard-assembled-blue-buy_7c0463f4-af7f-4b5c-8609-63b1f22c1252.png?v=1761868124"
+    },
+    {
+      "id": "darmoshark_air28_name",
+      "name": "Darmoshark AIR28",
+      "nameRegex": "air\\s*28",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png"
+    },
+    {
+      "id": "darmoshark_air28_wired",
+      "name": "Darmoshark AIR28",
+      "vidPid": "1915:0814",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png"
+    },
+    {
+      "id": "darmoshark_8kpl_receiver",
+      "name": "Darmoshark AIR28",
+      "vidPid": "1915:0801",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png"
     },
     {
       "id": "fallback_mouse",

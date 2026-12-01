@@ -95,7 +95,19 @@ internal static class Program
         }
 
         using var singleInstance = new Mutex(true, @"Local\GearDeck.Widget.SingleInstance", out bool created);
-        if (!created)
+        bool ownsMutex = created;
+        if (!ownsMutex && isBg)
+        {
+            try
+            {
+                ownsMutex = singleInstance.WaitOne(1500);
+            }
+            catch (AbandonedMutexException)
+            {
+                ownsMutex = true;
+            }
+        }
+        if (!ownsMutex)
         {
             if (!isBg)
                 TryWakeMainApp();
@@ -111,6 +123,10 @@ internal static class Program
         catch (Exception ex)
         {
             LogFatal("FATAL: " + ex);
+        }
+        finally
+        {
+            try { singleInstance.ReleaseMutex(); } catch { }
         }
     }
 
@@ -925,11 +941,14 @@ internal sealed class TaskbarWindow : IDisposable
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoRedraw = 0x0008;
     private const uint SwpNoActivate = 0x0010;
+    private const uint SwpFrameChanged = 0x0020;
     private const uint SwpShowWindow = 0x0040;
     private const uint UlwAlpha = 0x00000002;
     private const uint GwHwndPrev = 3;
     private const uint EventSystemForeground = 0x0003;
+    private const uint EventSystemCaptureEnd = 0x0009;
     private const uint WineventOutOfContext = 0x0000;
     private const uint WineventSkipOwnProcess = 0x0002;
     private const uint MonitorDefaultToNearest = 2;
@@ -947,6 +966,7 @@ internal sealed class TaskbarWindow : IDisposable
     private const int WmForegroundChanged = WmUser + 44;
     private const uint TimerIdMain = 1;
     private const uint TimerIdHover = 2;
+    private const uint TimerIdZOrder = 3;
     private const int MaNoActivate = 3;
     private const int SwHide = 0;
     private const uint TmeLeave = 0x00000002;
@@ -956,6 +976,7 @@ internal sealed class TaskbarWindow : IDisposable
     private const uint TtfSubclass = 0x0010;
 
     private static readonly IntPtr HwndTopMost = new(-1);
+    private static readonly IntPtr HwndNoTopMost = new(-2);
     private static readonly string StatePath = Path.Combine(Program.BaseDir, "widget-state.json");
 
     private readonly string _className;
@@ -1034,7 +1055,15 @@ internal sealed class TaskbarWindow : IDisposable
     private readonly bool _testMode;
     private WinEventDelegate? _winEventProc;
     private IntPtr _hookFg;
+    private IntPtr _hookCapture;
+    private uint _trayPid;
     private long _lastZCheckTick;
+    private long _lastBounceTick;
+    private bool _hasRendered;
+    private bool _everShown;
+    private bool _frameChangedPending;
+    private int[]? _zOrderDelays;
+    private int _zOrderStep;
     private FileSystemWatcher? _stateWatcher;
     private int _stateNotifyPending;
     private int _fgNotifyPending;
@@ -1087,6 +1116,7 @@ internal sealed class TaskbarWindow : IDisposable
             }
             EnsureModeAndPosition(forceRender: true);
             UpdateMainTimerCadence();
+            ScheduleZOrderBurst(150, 500, 1200);
         }
     }
 
@@ -1176,6 +1206,8 @@ internal sealed class TaskbarWindow : IDisposable
                         TickLoop();
                     else if (tid == TimerIdHover)
                         HandleHoverTimer();
+                    else if (tid == TimerIdZOrder)
+                        HandleZOrderTimer();
                 }
                 return IntPtr.Zero;
 
@@ -1196,7 +1228,10 @@ internal sealed class TaskbarWindow : IDisposable
             case WmForegroundChanged:
                 Interlocked.Exchange(ref _fgNotifyPending, 0);
                 if (!_testMode)
-                    EnsureModeAndPosition(forceRender: false);
+                {
+                    EnsureModeAndPosition(forceRender: false, forceZCheck: true);
+                    ScheduleZOrderBurst(60, 220);
+                }
                 return IntPtr.Zero;
 
             case 0x02E0 /* WM_DPICHANGED */:
@@ -1252,6 +1287,7 @@ internal sealed class TaskbarWindow : IDisposable
             case WmDestroy:
                 KillTimer(hwnd, TimerIdMain);
                 KillTimer(hwnd, TimerIdHover);
+                KillTimer(hwnd, TimerIdZOrder);
                 if (!_testMode)
                     PostQuitMessage(0);
                 return IntPtr.Zero;
@@ -1320,6 +1356,7 @@ internal sealed class TaskbarWindow : IDisposable
         if (_winEventProc != null) return;
         _winEventProc = OnWinEvent;
         _hookFg = SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, _winEventProc, 0, 0, WineventOutOfContext | WineventSkipOwnProcess);
+        _hookCapture = SetWinEventHook(EventSystemCaptureEnd, EventSystemCaptureEnd, IntPtr.Zero, _winEventProc, 0, 0, WineventOutOfContext | WineventSkipOwnProcess);
     }
 
     private static bool IsPopupFlyoutOpen()
@@ -1328,12 +1365,37 @@ internal sealed class TaskbarWindow : IDisposable
 
     private void OnWinEvent(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
     {
-        if (!IsHandleCreated || _testMode || !_state.Embedded || _usingChildMode)
+        if (!IsHandleCreated || _testMode || !_state.Embedded || _usingChildMode || IsPopupFlyoutOpen())
             return;
-        if (IsPopupFlyoutOpen())
-            return;
+        if (eventType == EventSystemCaptureEnd)
+        {
+            if (hwnd == IntPtr.Zero || _trayPid == 0)
+                return;
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            if (pid != _trayPid)
+                return;
+        }
         if (Interlocked.Exchange(ref _fgNotifyPending, 1) == 0)
             PostMessageW(Handle, WmForegroundChanged, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    private void ScheduleZOrderBurst(params int[] delaysMs)
+    {
+        if (!IsHandleCreated || _testMode || delaysMs.Length == 0) return;
+        _zOrderDelays = delaysMs;
+        _zOrderStep = 0;
+        SetTimer(Handle, TimerIdZOrder, (uint)Math.Max(16, delaysMs[0]), IntPtr.Zero);
+    }
+
+    private void HandleZOrderTimer()
+    {
+        KillTimer(Handle, TimerIdZOrder);
+        if (!IsHandleCreated || _testMode) return;
+        EnsureModeAndPosition(forceRender: false, forceZCheck: true);
+        if (_zOrderDelays != null && ++_zOrderStep < _zOrderDelays.Length)
+            SetTimer(Handle, TimerIdZOrder, (uint)Math.Max(16, _zOrderDelays[_zOrderStep]), IntPtr.Zero);
+        else
+            _zOrderDelays = null;
     }
 
     private void TickLoop()
@@ -1423,7 +1485,7 @@ internal sealed class TaskbarWindow : IDisposable
         }
     }
 
-    private void EnsureModeAndPosition(bool forceRender)
+    private void EnsureModeAndPosition(bool forceRender, bool forceZCheck = false)
     {
         if (!IsHandleCreated) return;
 
@@ -1445,6 +1507,7 @@ internal sealed class TaskbarWindow : IDisposable
             return;
         }
         _loggedNoTray = false;
+        GetWindowThreadProcessId(tray, out _trayPid);
 
         if (!GetWindowRect(tray, out var trayRect)) return;
         int trayW = trayRect.Right - trayRect.Left;
@@ -1546,6 +1609,8 @@ internal sealed class TaskbarWindow : IDisposable
             {
                 SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
             }
+            if (_dirtyRender || forceRender)
+                RenderCurrent();
         }
         else
         {
@@ -1561,27 +1626,40 @@ internal sealed class TaskbarWindow : IDisposable
 
             int sx = _trayLeft + _relX;
             int sy = _trayTop + _relY;
+            if (_hiddenByFullscreen)
+                _dirtyRender = true;
+            if (!_hasRendered || _dirtyRender || forceRender)
+                RenderCurrent();
+
             bool flyoutOpen = IsPopupFlyoutOpen();
             long now = Environment.TickCount64;
             bool behindTray = false;
-            if (!flyoutOpen && now - _lastZCheckTick >= 800)
+            if (!flyoutOpen && (forceZCheck || now - _lastZCheckTick >= 800))
             {
                 _lastZCheckTick = now;
                 behindTray = !IsWindowAbove(Handle, tray);
             }
-            if (_hiddenByFullscreen)
-                _dirtyRender = true;
-            if (!flyoutOpen && (_hiddenByFullscreen || behindTray || _appliedX != sx || _appliedY != sy || _appliedW != _width || _appliedH != _height || !_appliedTopMost))
+            bool needShow = _hiddenByFullscreen || !_everShown || !IsWindowVisible(Handle);
+            bool needPos = _appliedX != sx || _appliedY != sy || _appliedW != _width || _appliedH != _height || !_appliedTopMost || _frameChangedPending;
+            if (!flyoutOpen && (needShow || behindTray || needPos))
             {
-                uint swpFlags = SwpNoActivate | ((_hiddenByFullscreen || !IsWindowVisible(Handle)) ? SwpShowWindow : 0u);
+                uint swpFlags = SwpNoActivate
+                    | (needShow ? SwpShowWindow : 0u)
+                    | (_frameChangedPending ? SwpFrameChanged : 0u);
                 SetWindowPos(Handle, HwndTopMost, sx, sy, _width, _height, swpFlags);
-                _appliedX = sx; _appliedY = sy; _appliedW = _width; _appliedH = _height; _appliedTopMost = true;
+                if (behindTray && !IsWindowAbove(Handle, tray) && now - _lastBounceTick >= 1000)
+                {
+                    _lastBounceTick = now;
+                    SetWindowPos(Handle, HwndNoTopMost, 0, 0, 0, 0, SwpNoActivate | SwpNoMove | SwpNoSize | SwpNoRedraw);
+                    SetWindowPos(Handle, HwndTopMost, sx, sy, _width, _height, SwpNoActivate | SwpNoMove | SwpNoSize | SwpNoRedraw);
+                }
+                _appliedX = sx; _appliedY = sy; _appliedW = _width; _appliedH = _height;
+                _appliedTopMost = true;
                 _hiddenByFullscreen = false;
+                _everShown = true;
+                _frameChangedPending = false;
             }
         }
-
-        if (_dirtyRender || forceRender)
-            RenderCurrent();
     }
 
     private void EnsureFloatingMode(bool forceRender)
@@ -1629,14 +1707,21 @@ internal sealed class TaskbarWindow : IDisposable
             _floatY = Math.Clamp(_floatY, vs.Top, Math.Max(vs.Top, vs.Bottom - _height));
         }
 
-        if (_appliedX != _floatX || _appliedY != _floatY || _appliedW != _width || _appliedH != _height || !_appliedTopMost)
-        {
-            SetWindowPos(Handle, HwndTopMost, _floatX, _floatY, _width, _height, SwpNoActivate | SwpShowWindow);
-            _appliedX = _floatX; _appliedY = _floatY; _appliedW = _width; _appliedH = _height; _appliedTopMost = true;
-        }
-
-        if (_dirtyRender || forceRender)
+        if (!_hasRendered || _dirtyRender || forceRender)
             RenderCurrent();
+
+        bool needShow = !_everShown || !IsWindowVisible(Handle);
+        if (needShow || _frameChangedPending || _appliedX != _floatX || _appliedY != _floatY || _appliedW != _width || _appliedH != _height || !_appliedTopMost)
+        {
+            uint swpFlags = SwpNoActivate
+                | (needShow ? SwpShowWindow : 0u)
+                | (_frameChangedPending ? SwpFrameChanged : 0u);
+            SetWindowPos(Handle, HwndTopMost, _floatX, _floatY, _width, _height, swpFlags);
+            _appliedX = _floatX; _appliedY = _floatY; _appliedW = _width; _appliedH = _height;
+            _appliedTopMost = true;
+            _everShown = true;
+            _frameChangedPending = false;
+        }
     }
 
     private void AttachToTray(IntPtr tray)
@@ -1697,15 +1782,17 @@ internal sealed class TaskbarWindow : IDisposable
         if (_usingChildMode)
             SetParent(Handle, IntPtr.Zero);
         int style = GetWindowLong(Handle, GwlStyle);
-        style = (style & ~(WsChild | WsCaption | WsThickFrame)) | WsPopup | WsVisible;
+        style = (style & ~(WsChild | WsCaption | WsThickFrame)) | WsPopup;
         SetWindowLong(Handle, GwlStyle, style);
 
         int ex = GetWindowLong(Handle, GwlExStyle);
-        int targetEx = (ex & ~WsExAppWindow) | WsExLayered | WsExTopMost | WsExToolWindow | WsExNoActivate;
+        int targetEx = (ex & ~(WsExAppWindow | WsExTopMost)) | WsExLayered | WsExToolWindow | WsExNoActivate;
         SetWindowLong(Handle, GwlExStyle, targetEx);
 
         _usingChildMode = false;
         _attachedTray = IntPtr.Zero;
+        _appliedTopMost = false;
+        _frameChangedPending = true;
     }
 
     private void RenderCurrent()
@@ -1789,24 +1876,27 @@ internal sealed class TaskbarWindow : IDisposable
             AlphaFormat = 1,
         };
 
-        bool ok = UpdateLayeredWindow(Handle, _dibScreenDc, IntPtr.Zero, ref size, _dibMemDc, ref ptSrc, 0, ref blend, UlwAlpha);
-        if (!ok)
+        bool ok;
+        if (_usingChildMode)
         {
-            POINT ptDst;
-            if (_usingChildMode && _attachedTray != IntPtr.Zero)
+            ok = UpdateLayeredWindow(Handle, _dibScreenDc, IntPtr.Zero, ref size, _dibMemDc, ref ptSrc, 0, ref blend, UlwAlpha);
+            if (!ok && _attachedTray != IntPtr.Zero)
             {
-                ptDst = new POINT { X = _relX, Y = _relY };
+                var ptDst = new POINT { X = _relX, Y = _relY };
                 ClientToScreen(_attachedTray, ref ptDst);
+                ok = UpdateLayeredWindowWithPos(Handle, _dibScreenDc, ref ptDst, ref size, _dibMemDc, ref ptSrc, 0, ref blend, UlwAlpha);
             }
-            else
+        }
+        else
+        {
+            var ptDst = new POINT
             {
-                ptDst = new POINT
-                {
-                    X = _state.Embedded ? _trayLeft + _relX : _floatX,
-                    Y = _state.Embedded ? _trayTop + _relY : _floatY,
-                };
-            }
+                X = _state.Embedded ? _trayLeft + _relX : _floatX,
+                Y = _state.Embedded ? _trayTop + _relY : _floatY,
+            };
             ok = UpdateLayeredWindowWithPos(Handle, _dibScreenDc, ref ptDst, ref size, _dibMemDc, ref ptSrc, 0, ref blend, UlwAlpha);
+            if (!ok)
+                ok = UpdateLayeredWindow(Handle, _dibScreenDc, IntPtr.Zero, ref size, _dibMemDc, ref ptSrc, 0, ref blend, UlwAlpha);
         }
 
         if (!ok)
@@ -1821,6 +1911,7 @@ internal sealed class TaskbarWindow : IDisposable
             return false;
         }
 
+        _hasRendered = true;
         if (!_loggedRenderOk)
         {
             _loggedRenderOk = true;
@@ -2108,11 +2199,31 @@ internal sealed class TaskbarWindow : IDisposable
             bool isVisible = IsWindowVisible(fg);
             bool isCloaked = DwmGetWindowAttribute(fg, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
 
+            bool isMaximized = IsZoomed(fg);
+            if (!WidgetLayoutRules.ShouldTreatAsFullscreen(
+                className, sameProcessAsTray, style, exStyle, isVisible, isCloaked,
+                fgRect.Left, fgRect.Top, fgRect.Right, fgRect.Bottom,
+                mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom,
+                isMaximized: isMaximized))
+                return false;
+
+            string? procName = null;
+            if (fgPid != 0)
+            {
+                try
+                {
+                    using var p = Process.GetProcessById((int)fgPid);
+                    procName = p.ProcessName;
+                }
+                catch { }
+            }
+
             return WidgetLayoutRules.ShouldTreatAsFullscreen(
                 className, sameProcessAsTray, style, exStyle, isVisible, isCloaked,
                 fgRect.Left, fgRect.Top, fgRect.Right, fgRect.Bottom,
                 mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom,
-                isMaximized: IsZoomed(fg));
+                isMaximized: isMaximized,
+                processName: procName);
         }
         catch { return false; }
     }
@@ -2160,12 +2271,14 @@ internal sealed class TaskbarWindow : IDisposable
         }
         ReleaseCachedDib();
         if (_hookFg != IntPtr.Zero) { UnhookWinEvent(_hookFg); _hookFg = IntPtr.Zero; }
+        if (_hookCapture != IntPtr.Zero) { UnhookWinEvent(_hookCapture); _hookCapture = IntPtr.Zero; }
         _winEventProc = null;
         if (_tooltipHwnd != IntPtr.Zero) { Program.DestroyWindow(_tooltipHwnd); _tooltipHwnd = IntPtr.Zero; }
         if (_hwnd != IntPtr.Zero)
         {
             KillTimer(_hwnd, TimerIdMain);
             KillTimer(_hwnd, TimerIdHover);
+            KillTimer(_hwnd, TimerIdZOrder);
             Program.DestroyWindow(_hwnd);
             _hwnd = IntPtr.Zero;
         }

@@ -132,6 +132,6 @@ public static partial class ReceiverModelRegistry
     [GeneratedRegex(@"^[a-z0-9\-]+\s+[0-9a-f]{4}$", RegexOptions.IgnoreCase)]
     private static partial Regex ShortHexModelRegex();
 
-    [GeneratedRegex(@"^(atk|vxe|vgn|lamzu|wlmouse|mchose|pulsar|razer|logitech|rog)\s*(2\.4g|wireless|4k|8k)?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(atk|vxe|vgn|lamzu|wlmouse|mchose|pulsar|razer|logitech|rog|darmoshark)\s*(2\.4g|wireless|4k|8k)?$", RegexOptions.IgnoreCase)]
     private static partial Regex BrandOnlyRateRegex();
 }

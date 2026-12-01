@@ -136,6 +136,7 @@ public partial class App : Application
             new HyperXProvider(),
             new AudezeProvider(),
             new MloongProvider(),
+            new DarmosharkProvider(),
             new LeobogProvider(),
             new SinowealthProvider(),
             new RedragonProvider(),

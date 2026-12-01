@@ -86,4 +86,23 @@ public class WidgetLayoutTests
             isMaximized);
         Assert.False(actual);
     }
+
+    [Theory]
+    [InlineData("Shell_InputSwitchTopLevelWindow", null, false)]
+    [InlineData("UnknownHostClass", "StartMenuExperienceHost", false)]
+    [InlineData("UnknownHostClass", "StartMenuExperienceHost.exe", false)]
+    [InlineData("UnknownHostClass", "SearchHost", false)]
+    [InlineData("UnknownHostClass", "ShellExperienceHost", false)]
+    [InlineData("UnityWndClass", "GameClient", true)]
+    public void ShouldTreatAsFullscreen_ExcludesShellHostsByClassOrProcess(
+        string className, string? processName, bool expected)
+    {
+        bool actual = WidgetLayoutRules.ShouldTreatAsFullscreen(
+            className, false, unchecked((int)0x90000000), 0, true, false,
+            0, 0, 2560, 1440,
+            0, 0, 2560, 1440,
+            isMaximized: false,
+            processName: processName);
+        Assert.Equal(expected, actual);
+    }
 }

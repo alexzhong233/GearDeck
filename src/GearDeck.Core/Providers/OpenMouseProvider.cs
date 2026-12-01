@@ -183,7 +183,9 @@ public sealed class OpenMouseProvider : IPeripheralProvider, ITunablePeripheralP
         // 0x24AE 与 0x3554 在国产鼠标中复用率高，严格避免抢占 MCHOSE / LEOBOG / AULA / ATK / LAMZU。
         if (text.Contains("mchose") || text.Contains("迈从") || text.Contains("leobog") ||
             text.Contains("hi98") || text.Contains("aula") || text.Contains("atk") ||
-            text.Contains("lamzu") || text.Contains("vxe") || text.Contains("vgn"))
+            text.Contains("lamzu") || text.Contains("vxe") || text.Contains("vgn") ||
+            text.Contains("darmoshark") || text.Contains("moji") || text.Contains("air28") ||
+            text.Contains("8kpl"))
         {
             return false;
         }
