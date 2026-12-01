@@ -20,6 +20,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -125,7 +129,7 @@ jobs:
             releases/${{ steps.ver.outputs.tag }}/latest.json
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     needs: build-windows
 
     steps:
