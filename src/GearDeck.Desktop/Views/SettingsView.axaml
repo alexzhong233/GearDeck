@@ -72,23 +72,6 @@
                                               OnContent="开启" OffContent="关闭"
                                               MinWidth="0" Margin="0,0,0,4" />
                             </WrapPanel>
-                            <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,4" />
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="低电量自动节能降频" FontWeight="SemiBold" />
-                                    <TextBlock Classes="meta" Text="无线鼠标低于阈值且未充电时自动降回报率与暗灯，充电后恢复" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <ToggleSwitch x:Name="LowBatteryPowerSaveSwitch"
-                                                  OnContent="开启" OffContent="关闭"
-                                                  MinWidth="0" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="LowBatteryPollingCombo" Width="110" VerticalAlignment="Center">
-                                        <ComboBoxItem Content="1000 Hz" Tag="1000" />
-                                        <ComboBoxItem Content="500 Hz" Tag="500" />
-                                        <ComboBoxItem Content="250 Hz" Tag="250" />
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
                         </StackPanel>
                     </Border>
 

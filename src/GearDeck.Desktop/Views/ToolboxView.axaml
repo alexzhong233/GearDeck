@@ -35,7 +35,7 @@
     <Grid RowDefinitions="Auto,Auto,*" Margin="24,18,24,20">
         <StackPanel Grid.Row="0" Spacing="4">
             <TextBlock Text="外设性能测试工具箱" FontSize="22" FontWeight="SemiBold" />
-            <TextBlock Classes="subtle" Text="纯本地实时采样：支持鼠标真实回报率与抖动检测、微动双击排障、全键无冲 (NKRO) 与 FPS 磁轴急停分析。" />
+            <TextBlock Classes="subtle" Text="纯本地实时采样：支持鼠标真实回报率与抖动检测、微动双击排障、全键无冲 (NKRO) 与 FPS 急停分析。" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,12,0,10">
@@ -145,6 +145,8 @@
                             <Button x:Name="ResetNkroBtn" Grid.Column="2" Classes="pill" Content="重置统计" VerticalAlignment="Center" />
                         </Grid>
 
+                        <TextBlock x:Name="NkroActiveKeyboardText" Classes="subtle" Text="正在识别当前使用的键盘设备…" />
+
                         <Grid ColumnDefinitions="*,*,*,*">
                             <Border Grid.Column="0" Background="#1510B981" CornerRadius="8" Padding="10" Margin="0,0,6,0">
                                 <StackPanel>
@@ -172,7 +174,7 @@
                             </Border>
                         </Grid>
 
-                        <ctrl:KeyboardMatrixCanvas x:Name="NkroCanvas" MaxHeight="240" />
+                        <ctrl:KeyboardMatrixCanvas x:Name="NkroCanvas" HorizontalAlignment="Stretch" MaxHeight="270" />
 
                         <TextBlock x:Name="NkroPressedListText" Classes="subtle" Text="当前按下的键：无" />
                     </StackPanel>

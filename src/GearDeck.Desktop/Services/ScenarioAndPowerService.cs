@@ -22,24 +22,89 @@ public sealed class ScenarioAndPowerService
 
     public event Action? ScenarioChanged;
 
+    public void ClearActiveScenario(bool showToast = true)
+    {
+        var settings = App.Settings.Current;
+        if (!string.IsNullOrEmpty(settings.ActiveScenarioId))
+        {
+            settings.ActiveScenarioId = string.Empty;
+            App.Settings.Save();
+        }
+        ScenarioChanged?.Invoke();
+        App.RefreshWidget();
+        if (showToast)
+            MainWindow.ShowToast("已恢复默认（不应用任何手动场景）", InfoBarSeverity.Informational);
+    }
+
     public async Task ApplyScenarioAsync(string scenarioId)
     {
         var settings = App.Settings.Current;
+        if (!settings.ScenariosEnabled)
+        {
+            ClearActiveScenario(showToast: false);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(scenarioId))
+        {
+            ClearActiveScenario();
+            return;
+        }
+
         var scenario = settings.Scenarios.FirstOrDefault(s => string.Equals(s.Id, scenarioId, StringComparison.OrdinalIgnoreCase));
         if (scenario == null)
             return;
 
+        scenario.PerDeviceTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        scenario.PerKeyboardMagneticTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         settings.ActiveScenarioId = scenario.Id;
         App.Settings.Save();
         ScenarioChanged?.Invoke();
+        App.RefreshWidget();
 
         var devices = App.LastDevices.ToList();
+        var awakeDevices = devices.Where(d => d.Connected && !d.IsSleeping).ToList();
         int appliedCount = 0;
 
-        foreach (var dev in devices.Where(d => d.Connected && !d.IsSleeping))
+        bool hasExplicitDeviceTargets = scenario.PerDeviceTargets.Values.Any(v => !GameProfileRuleMatcher.ParseTarget(v).IsEmpty);
+        bool hasExplicitMagTargets = scenario.PerKeyboardMagneticTargets.Values.Any(v => !string.IsNullOrWhiteSpace(v));
+
+        if (App.GameAuto != null && (hasExplicitDeviceTargets || hasExplicitMagTargets))
         {
-            if (dev.Kind == DeviceKind.Mouse && scenario.PreferredMousePollingHz is { } targetHz)
+            await App.GameAuto.ApplyRuleManuallyAsync(new GameAutoRule
             {
+                Id = $"scenario:{scenario.Id}",
+                Name = scenario.Name,
+                PerMouseTargets = new Dictionary<string, string>(scenario.PerDeviceTargets, StringComparer.OrdinalIgnoreCase),
+                PerKeyboardMagneticTargets = new Dictionary<string, string>(scenario.PerKeyboardMagneticTargets, StringComparer.OrdinalIgnoreCase),
+            });
+
+            foreach (var dev in awakeDevices)
+            {
+                if (dev.Kind is DeviceKind.Mouse or DeviceKind.Controller
+                    && scenario.PerDeviceTargets.TryGetValue(dev.Id, out string? t)
+                    && !GameProfileRuleMatcher.ParseTarget(t).IsEmpty)
+                {
+                    appliedCount++;
+                }
+                else if (dev.Kind == DeviceKind.Keyboard
+                    && scenario.PerKeyboardMagneticTargets.TryGetValue(dev.Id, out string? m)
+                    && !string.IsNullOrWhiteSpace(m)
+                    && KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(dev))
+                {
+                    appliedCount++;
+                }
+            }
+        }
+
+        foreach (var dev in awakeDevices)
+        {
+            if (dev.Kind == DeviceKind.Mouse
+                && scenario.PreferredMousePollingHz is > 0
+                && (!scenario.PerDeviceTargets.TryGetValue(dev.Id, out string? explicitTarget)
+                    || GameProfileRuleMatcher.ParseTarget(explicitTarget).IsEmpty))
+            {
+                int targetHz = scenario.PreferredMousePollingHz.Value;
                 var caps = await App.Devices.QueryCapabilitiesAsync(dev.Id);
                 if (caps.IsOnline && caps.SupportedPollingRates.Count > 0)
                 {
@@ -56,23 +121,25 @@ public sealed class ScenarioAndPowerService
                     if (caps.IsOnline && caps.SupportsLighting)
                     {
                         int dimLevel = Math.Clamp((int)Math.Round(caps.MaxLightingBrightness * 0.25), 1, caps.MaxLightingBrightness);
-                        await App.Devices.ApplySettingsAsync(dev.Id, new DeviceTuningUpdate
+                        var lightRes = await App.Devices.ApplySettingsAsync(dev.Id, new DeviceTuningUpdate
                         {
                             Lighting = (caps.CurrentLightingMode, dimLevel),
                         });
+                        if (lightRes.Success) appliedCount++;
                     }
                 }
 
-                if (!string.IsNullOrWhiteSpace(scenario.PreferredMagneticPresetKind))
+                bool hasExplicitMag = scenario.PerKeyboardMagneticTargets.TryGetValue(dev.Id, out string? explicitMag)
+                    && !string.IsNullOrWhiteSpace(explicitMag);
+                if (!hasExplicitMag && !string.IsNullOrWhiteSpace(scenario.PreferredMagneticPresetKind))
                 {
-                    var layout = settings.PreferredKeyboardLayoutByDevice.TryGetValue(dev.Id, out string? lid)
-                        ? KeyboardLayoutCatalog.GetById(lid)
-                        : KeyboardLayoutCatalog.ResolveDefaultLayout(dev);
-                    var preset = MagneticRtCompiler.BuildPresetProfile(scenario.PreferredMagneticPresetKind, dev.Id, layout);
-
                     var magCaps = await App.Devices.QueryKeyboardStudioCapabilitiesAsync(dev.Id, dev);
-                    if (magCaps.Magnetic?.SupportsMagneticSwitches == true)
+                    if (KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(dev, magCaps.Magnetic))
                     {
+                        var layout = settings.PreferredKeyboardLayoutByDevice.TryGetValue(dev.Id, out string? lid)
+                            ? KeyboardLayoutCatalog.GetById(lid)
+                            : KeyboardLayoutCatalog.ResolveDefaultLayout(dev);
+                        var preset = MagneticRtCompiler.BuildPresetProfile(scenario.PreferredMagneticPresetKind, dev.Id, layout);
                         var res = await App.Devices.ApplyMagneticRtProfileAsync(dev.Id, preset, layout);
                         if (res.Success) appliedCount++;
                     }
@@ -82,20 +149,16 @@ public sealed class ScenarioAndPowerService
 
         MainWindow.ShowToast(
             appliedCount > 0
-                ? $"已切换至「{scenario.Name}」（已同步 {appliedCount} 台设备）"
-                : $"已切换至「{scenario.Name}」",
+                ? $"已应用场景「{scenario.Name}」（已同步 {appliedCount} 台设备）"
+                : $"已切换至「{scenario.Name}」（当前无在线可写设备需要变更）",
             InfoBarSeverity.Success);
     }
 
     public void OnDevicesUpdated(IReadOnlyList<PeripheralDevice> devices)
     {
-        UpdateOfflineSnapshotsIfNeeded(devices);
-
-        if (!App.Settings.Current.LowBatteryPowerSaveEnabled)
-        {
-            _preSavePollingByDevice.Clear();
+        bool anyEnabled = devices.Any(d => d.Connected && !d.IsSleeping && App.Settings.GetLowBatteryPolicy(d.Id).AutoPowerSaveEnabled);
+        if (!anyEnabled && _preSavePollingByDevice.IsEmpty)
             return;
-        }
 
         if (Interlocked.CompareExchange(ref _powerSaveBusy, 1, 0) != 0)
             return;
@@ -117,58 +180,21 @@ public sealed class ScenarioAndPowerService
         });
     }
 
-    private static void UpdateOfflineSnapshotsIfNeeded(IReadOnlyList<PeripheralDevice> devices)
-    {
-        var snapshots = App.Settings.Current.LastKnownDevices;
-        bool changed = false;
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
-        foreach (var d in devices)
-        {
-            if (string.IsNullOrWhiteSpace(d.Id)) continue;
-            if (!snapshots.TryGetValue(d.Id, out var snap))
-            {
-                snapshots[d.Id] = new OfflineDeviceSnapshot
-                {
-                    Id = d.Id,
-                    Name = d.Name,
-                    Provider = d.Provider,
-                    Kind = d.Kind,
-                    Transport = d.Transport,
-                    LastSeenUtc = now,
-                };
-                changed = true;
-            }
-            else if (!string.Equals(snap.Name, d.Name, StringComparison.Ordinal)
-                || !string.Equals(snap.Transport, d.Transport, StringComparison.OrdinalIgnoreCase)
-                || snap.Kind != d.Kind)
-            {
-                snap.Name = d.Name;
-                snap.Transport = d.Transport;
-                snap.Kind = d.Kind;
-                snap.LastSeenUtc = now;
-                changed = true;
-            }
-            else
-            {
-                snap.LastSeenUtc = now;
-            }
-        }
-
-        if (changed)
-            App.Settings.Save();
-    }
-
     private async Task EvaluateLowBatteryPowerSaveAsync(IReadOnlyList<PeripheralDevice> devices)
     {
-        var settings = App.Settings.Current;
-        int targetHz = Math.Clamp(settings.LowBatteryPowerSavePollingHz, 125, 1000);
-
         foreach (var d in devices)
         {
-            if (!d.Connected || d.IsSleeping || d.Kind != DeviceKind.Mouse)
+            if (!d.Connected || d.IsSleeping)
                 continue;
 
+            var policy = App.Settings.GetLowBatteryPolicy(d.Id);
+            if (!policy.AutoPowerSaveEnabled)
+            {
+                _preSavePollingByDevice.TryRemove(d.Id, out _);
+                continue;
+            }
+
+            int targetHz = Math.Clamp(policy.PowerSavePollingHz <= 0 ? 1000 : policy.PowerSavePollingHz, 125, 1000);
             int threshold = App.Settings.GetEffectiveLowBatteryThreshold(d.Id);
             bool isCharging = d.State is BatteryState.Charging or BatteryState.FullyCharged;
 
@@ -178,15 +204,18 @@ public sealed class ScenarioAndPowerService
                     continue;
 
                 var caps = await App.Devices.QueryCapabilitiesAsync(d.Id);
-                if (!caps.IsOnline || caps.SupportedPollingRates.Count == 0)
+                if (!caps.IsOnline || (caps.SupportedPollingRates.Count == 0 && !caps.SupportsLighting))
                     continue;
 
                 int prevHz = caps.CurrentPollingRate > 0 ? caps.CurrentPollingRate : 1000;
-                int appliedHz = caps.SupportedPollingRates.OrderBy(r => Math.Abs(r - targetHz)).First();
+                int appliedHz = caps.SupportedPollingRates.Count > 0
+                    ? caps.SupportedPollingRates.OrderBy(r => Math.Abs(r - targetHz)).First()
+                    : prevHz;
+
                 var update = new DeviceTuningUpdate();
-                if (appliedHz < prevHz)
+                if (caps.SupportedPollingRates.Count > 0 && appliedHz < prevHz)
                     update.PollingRateHz = appliedHz;
-                if (settings.LowBatteryDimLighting && caps.SupportsLighting)
+                if (policy.DimLightingOnLowBattery && caps.SupportsLighting)
                     update.Lighting = (caps.CurrentLightingMode, Math.Max(1, caps.MaxLightingBrightness / 5));
 
                 if (update.PollingRateHz.HasValue || update.Lighting.HasValue)
@@ -195,7 +224,7 @@ public sealed class ScenarioAndPowerService
                     if (res.Success)
                     {
                         _preSavePollingByDevice[d.Id] = prevHz;
-                        MainWindow.ShowToast($"{d.Name} 电量 {pct}%，已自动降至 {appliedHz} Hz 节能。", InfoBarSeverity.Informational);
+                        MainWindow.ShowToast($"{d.Name} 电量 {pct}%，已按单设备节能策略降频/暗灯。", InfoBarSeverity.Informational);
                     }
                 }
             }

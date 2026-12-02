@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ctrl="using:GearDeck.Desktop.Controls"
+    xmlns:ui="using:FluentAvalonia.UI.Controls"
     x:CompileBindings="False">
 
     <UserControl.Styles>
@@ -33,43 +34,84 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,Auto,*" Margin="20,14,20,18">
-        <!-- 顶部统一键盘工作台栏 -->
-        <Border Grid.Row="0" Classes="card" Padding="12,10">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
-                <Button x:Name="BackBtn" Grid.Column="0" Classes="pill" Content="‹ 设备总览" VerticalAlignment="Center" />
+        <!-- 顶部统一键盘工作台栏（双行自适应，徽章与按钮永不重叠） -->
+        <Border Grid.Row="0" Classes="card" Padding="12,10" Margin="0,0,0,8">
+            <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                    <Button x:Name="BackBtn" Grid.Column="0" Classes="pill" Content="‹ 设备总览" VerticalAlignment="Center" />
 
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="10,0,8,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock x:Name="DeviceTitleText" Text="通用键盘工作台" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <Border x:Name="MagneticBadge" CornerRadius="8" Padding="7,2" Background="#2038BDF8" IsVisible="False">
+                    <Grid Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" Margin="10,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="DeviceTitleText" Grid.Column="0" Text="通用键盘工作台" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <Button x:Name="RenameDeviceBtn" Grid.Column="1" Width="26" Height="26" Padding="0" Margin="6,0,0,0" CornerRadius="6"
+                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                ToolTip.Tip="重命名设备 / 绑定真实型号">
+                            <TextBlock Text="&#xE70F;" FontFamily="{StaticResource AppIconFontFamily}" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Button>
+                    </Grid>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button x:Name="PickImageBtn" Width="30" Height="30" Padding="0"
+                                VerticalAlignment="Center" CornerRadius="6"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                ToolTip.Tip="更换设备图">
+                            <TextBlock Text="&#xE8B9;" FontFamily="{StaticResource AppIconFontFamily}" FontSize="13" />
+                        </Button>
+
+                        <Button x:Name="PinTaskbarBtn" Width="30" Height="30" Padding="0"
+                                VerticalAlignment="Center" CornerRadius="6"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                ToolTip.Tip="固定到任务栏 / 菜单栏">
+                            <TextBlock Text="&#xE718;" FontFamily="{StaticResource AppIconFontFamily}" FontSize="13" />
+                        </Button>
+
+                        <Button x:Name="OpenOverlayBtn" Classes="pill" Content="键位速查" VerticalAlignment="Center"
+                                ToolTip.Tip="打开半透明置顶键位速查浮层" />
+
+                        <Button x:Name="ShareProfileBtn" Classes="pill" Content="备份与分享" VerticalAlignment="Center"
+                                ToolTip.Tip="导出或导入 GD1 分享码与 JSON 备份" />
+
+                        <Button x:Name="RefreshStudioBtn" Classes="pill" Content="刷新硬件" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="DeviceSubtitleText" Classes="subtle" Margin="0,2,10,2" VerticalAlignment="Center"
+                                   Text="支持多配列键阵、硬件参数调校与全品类配置备份分享" />
+                        <Border x:Name="MagneticBadge" CornerRadius="8" Padding="7,2" Margin="0,2,6,2" Background="#2038BDF8" IsVisible="False" VerticalAlignment="Center">
                             <TextBlock x:Name="MagneticBadgeText" Text="磁轴 RT" FontSize="11" Foreground="#38BDF8" FontWeight="SemiBold" />
                         </Border>
-                    </StackPanel>
-                    <TextBlock x:Name="DeviceSubtitleText" Classes="subtle" Text="支持多配列键阵、磁轴单键/成组 RT、灯效调校与方案分享" />
-                </StackPanel>
+                        <Button x:Name="ConnectionStatusBtn" Classes="pill" Padding="8,2" Margin="0,2,6,2" IsVisible="False" VerticalAlignment="Center"
+                                ToolTip.Tip="点击刷新设备连接与电量状态">
+                            <TextBlock x:Name="ConnectionStatusText" FontSize="11" FontWeight="SemiBold" />
+                        </Button>
+                        <Border x:Name="WriteModeBadge" CornerRadius="8" Padding="7,2" Margin="0,2,6,2" IsVisible="False" VerticalAlignment="Center">
+                            <TextBlock x:Name="WriteModeBadgeText" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                    </WrapPanel>
 
-                <ComboBox x:Name="LayoutCombo" Grid.Column="2" MinWidth="180" Margin="0,0,8,0" VerticalAlignment="Center"
-                          ToolTip.Tip="切换用于显示与分组选取的物理键盘配列" />
-
-                <Button x:Name="OpenOverlayBtn" Grid.Column="3" Classes="pill" Content="速查浮层" Margin="0,0,8,0" VerticalAlignment="Center"
-                        ToolTip.Tip="打开半透明置顶键位与磁轴分组速查浮层" />
-
-                <Button x:Name="OpenClassicDetailBtn" Grid.Column="4" Classes="pill" Content="传统硬件页" Margin="0,0,8,0" VerticalAlignment="Center"
-                        ToolTip.Tip="切换到通用设备详情卡片视图" />
-
-                <Button x:Name="RefreshStudioBtn" Grid.Column="5" Classes="pill" Content="刷新硬件" VerticalAlignment="Center" />
-            </Grid>
+                    <ComboBox x:Name="LayoutCombo" Grid.Column="1" MinWidth="165" Margin="10,0,0,0" VerticalAlignment="Center"
+                              ToolTip.Tip="切换用于显示与分组选取的物理键盘配列" />
+                </Grid>
+            </StackPanel>
         </Border>
 
-        <!-- 主功能页签 -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,10,0,8">
+        <!-- 按设备能力动态显示单层页签栏（普通机械键盘自动隐藏此栏） -->
+        <StackPanel x:Name="StudioTabBar" Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,2,0,8" IsVisible="False">
             <Button x:Name="TabMagneticBtn" Classes="tab accent" Content="磁轴 RT 调校（单键/成组）" />
-            <Button x:Name="TabHardwareBtn" Classes="tab" Content="按键与硬件驱动" />
-            <Button x:Name="TabBackupBtn" Classes="tab" Content="方案备份与分享" />
+            <Button x:Name="TabHardwareBtn" Classes="tab" Content="硬件参数与灯光" />
+            <Button x:Name="TabLeobogKeymapBtn" Classes="tab accent" Content="按键映射" IsVisible="False" />
+            <Button x:Name="TabLeobogRgbBtn" Classes="tab" Content="RGB 灯光" IsVisible="False" />
+            <Button x:Name="TabLeobogSettingsBtn" Classes="tab" Content="硬件与备份" IsVisible="False" />
+            <Button x:Name="TabLeobogDiagBtn" Classes="tab" Content="诊断与日志" IsVisible="False" />
         </StackPanel>
 
-        <!-- 页签 1：磁轴单键/成组 RT 调校 -->
-        <ScrollViewer x:Name="PanelMagnetic" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <!-- 页签 1：磁轴单键/成组 RT 调校（仅磁轴键盘可见） -->
+        <ScrollViewer x:Name="PanelMagnetic" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
             <StackPanel Spacing="12" Margin="0,0,10,20">
                 <!-- 方案选择 + 一键玩家预设 -->
                 <Border Classes="card">
@@ -117,7 +159,6 @@
 
                 <!-- 三列调节区：成组 RT / 单键覆写 / 全局默认与 SOCD -->
                 <Grid ColumnDefinitions="*,*,*">
-                    <!-- 成组 RT 管理与调校 -->
                     <Border Grid.Column="0" Classes="card" Margin="0,0,6,0">
                         <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto,Auto">
@@ -154,7 +195,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 单键 RT 覆写 -->
                     <Border Grid.Column="1" Classes="card" Margin="6,0,6,0">
                         <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto">
@@ -180,7 +220,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 全局基线、死区与 SOCD -->
                     <Border Grid.Column="2" Classes="card" Margin="6,0,0,0">
                         <StackPanel Spacing="8">
                             <TextBlock Text="全局基线 · 死区 · SOCD" FontSize="14" FontWeight="SemiBold" />
@@ -208,7 +247,6 @@
                     </Border>
                 </Grid>
 
-                <!-- 实时急停效果小试练条 -->
                 <Border Classes="card">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2">
@@ -221,69 +259,100 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 页签 2：按键与硬件驱动（LEOBOG 完整嵌入或通用键盘硬件参数） -->
-        <Grid x:Name="PanelHardware" Grid.Row="2" IsVisible="False">
-            <ContentControl x:Name="LeobogHost" IsVisible="False" />
-
-            <ScrollViewer x:Name="GenericHardwareScroll" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="12" Margin="0,0,10,20">
-                    <Border Classes="card">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="物理键阵分布预览" FontSize="15" FontWeight="SemiBold" />
-                            <ctrl:KeyboardMatrixCanvas x:Name="KeymapPreviewCanvas" MaxHeight="230" />
-                            <TextBlock x:Name="HwStatusSummaryText" Classes="subtle" Text="正在读取键盘硬件参数…" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Classes="card">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="硬件参数调节（回报率 / 背光 / 板载槽位 / 省电）" FontSize="15" FontWeight="SemiBold" />
-                            <Grid ColumnDefinitions="*,*">
-                                <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,7,0">
-                                    <TextBlock Text="板载配置槽位" FontSize="12" FontWeight="SemiBold" />
-                                    <ComboBox x:Name="HwProfileSlotCombo" HorizontalAlignment="Stretch" />
-
-                                    <TextBlock Text="USB / 无线回报率" FontSize="12" FontWeight="SemiBold" />
-                                    <ComboBox x:Name="HwPollingCombo" HorizontalAlignment="Stretch" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="1" Spacing="8" Margin="7,0,0,0">
-                                    <TextBlock Text="板载灯效模式" FontSize="12" FontWeight="SemiBold" />
-                                    <ComboBox x:Name="HwLightModeCombo" HorizontalAlignment="Stretch" />
-
-                                    <TextBlock x:Name="HwBrightnessText" Text="背光亮度：100" FontSize="12" FontWeight="SemiBold" />
-                                    <Slider x:Name="HwBrightnessSlider" Maximum="100" Minimum="0" TickFrequency="1" Value="100" />
-                                </StackPanel>
-                            </Grid>
-
-                            <WrapPanel Margin="0,4,0,0">
-                                <Button x:Name="ApplyGenericHwBtn" Classes="pill accent" Content="写入以上硬件参数" Margin="0,0,8,4" />
-                                <Button x:Name="GoClassicMacroBtn" Classes="pill" Content="前往传统详情页配置板载宏" Margin="0,0,0,4" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
-
-        <!-- 页签 3：方案备份与分享码 -->
-        <ScrollViewer x:Name="PanelBackup" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+        <!-- 页签 2：硬件参数与灯光 -->
+        <ScrollViewer x:Name="PanelHardware" Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12" Margin="0,0,10,20">
                 <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="物理键阵分布预览" FontSize="15" FontWeight="SemiBold" />
+                        <ctrl:KeyboardMatrixCanvas x:Name="KeymapPreviewCanvas" MaxHeight="230" />
+                        <TextBlock x:Name="HwStatusSummaryText" Classes="subtle" Text="正在读取键盘硬件参数…" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="跨设备方案分享码（GD1:...）" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Classes="subtle" Text="一键生成包含全局基线、成组 RT、单键覆写与 SOCD 配对的短分享码，可跨设备导入或分享给好友。" />
-                        <WrapPanel>
-                            <Button x:Name="ExportShareCodeBtn" Classes="pill accent" Content="生成并复制当前方案分享码" Margin="0,0,8,4" />
-                            <Button x:Name="ImportShareCodeBtn" Classes="pill" Content="从下方输入框导入分享码" Margin="0,0,8,4" />
-                            <Button x:Name="ExportJsonFileBtn" Classes="pill" Content="导出 JSON 备份文件" Margin="0,0,8,4" />
-                            <Button x:Name="ImportJsonFileBtn" Classes="pill" Content="从 JSON 文件恢复方案" Margin="0,0,0,4" />
+                        <TextBlock Text="硬件参数调节（回报率 / 背光 / 板载槽位 / 省电）" FontSize="15" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,*">
+                            <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,7,0">
+                                <TextBlock Text="板载配置槽位" FontSize="12" FontWeight="SemiBold" />
+                                <ComboBox x:Name="HwProfileSlotCombo" HorizontalAlignment="Stretch" />
+
+                                <TextBlock Text="USB / 无线回报率" FontSize="12" FontWeight="SemiBold" />
+                                <ComboBox x:Name="HwPollingCombo" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Spacing="8" Margin="7,0,0,0">
+                                <TextBlock Text="板载灯效模式" FontSize="12" FontWeight="SemiBold" />
+                                <ComboBox x:Name="HwLightModeCombo" HorizontalAlignment="Stretch" />
+
+                                <TextBlock x:Name="HwBrightnessText" Text="背光亮度：100" FontSize="12" FontWeight="SemiBold" />
+                                <Slider x:Name="HwBrightnessSlider" Maximum="100" Minimum="0" TickFrequency="1" Value="100" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="HwSleepSection" Spacing="6" IsVisible="False">
+                            <TextBlock Text="无线休眠超时" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox x:Name="HwSleepCombo" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="HwExtendedOptionsSection" Spacing="8" IsVisible="False">
+                            <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,2" />
+                            <TextBlock Text="硬件扩展设置" FontSize="13" FontWeight="SemiBold" />
+                            <StackPanel x:Name="HwExtendedOptionsPanel" Spacing="8" />
+                        </StackPanel>
+
+                        <WrapPanel Margin="0,4,0,0">
+                            <Button x:Name="ApplyGenericHwBtn" Classes="pill accent" Content="写入以上硬件参数" Margin="0,0,8,4" />
                         </WrapPanel>
-                        <TextBox x:Name="ShareCodeBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
-                                 Watermark="粘贴 GD1:... 分享码或点击上方按钮自动生成..." FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="低电量提醒与节能" FontSize="15" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                            <CheckBox x:Name="KbLowBatEnableChk" Grid.Column="0" Content="启用低电量提醒" MinWidth="0" VerticalAlignment="Center" />
+                            <ui:NumberBox x:Name="KbLowBatThresholdBox" Grid.Column="1" Width="84" Margin="12,0,4,0"
+                                          Maximum="80" Minimum="5" SmallChange="1" LargeChange="5" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="%" Classes="subtle" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <CheckBox x:Name="KbLowBatNotifyChk" Grid.Column="3" Content="弹窗通知" MinWidth="0" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <StackPanel x:Name="KbLowBatPowerSavePanel" Spacing="6" IsVisible="False" Margin="0,4,0,0">
+                            <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,2" />
+                            <TextBlock Text="无线低电量自动节能降频" FontSize="13" FontWeight="SemiBold" />
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <CheckBox x:Name="KbLowBatPowerSaveChk" Grid.Column="0" Content="低于设备低电阈值时自动降频节能" MinWidth="0" VerticalAlignment="Center" />
+                                <CheckBox x:Name="KbLowBatDimLightChk" Grid.Column="1" Content="低电同时降低背光" MinWidth="0" Margin="12,0" VerticalAlignment="Center" />
+                                <ComboBox x:Name="KbLowBatPollingCombo" Grid.Column="2" Width="110" VerticalAlignment="Center">
+                                    <ComboBoxItem Content="1000 Hz" Tag="1000" />
+                                    <ComboBoxItem Content="500 Hz" Tag="500" />
+                                    <ComboBoxItem Content="250 Hz" Tag="250" />
+                                    <ComboBoxItem Content="125 Hz" Tag="125" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="KbDriversCard" Classes="card" IsVisible="False">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="官方驱动与共存控制" FontSize="15" FontWeight="SemiBold" />
+                        <WrapPanel>
+                            <Button x:Name="KbLocalDriverBtn" Classes="pill" Content="打开本地驱动" Margin="0,0,8,4" IsVisible="False" />
+                            <Button x:Name="KbWebDriverBtn" Classes="pill" Content="打开网页驱动" Margin="0,0,0,4" IsVisible="False" />
+                        </WrapPanel>
+                        <StackPanel x:Name="KbCoexistencePanel" Spacing="6" IsVisible="False">
+                            <TextBlock x:Name="KbCoexistenceText" Classes="subtle" Text="检测到官方驱动正在运行，已暂停后台轮询。" />
+                            <Button x:Name="KbResumeCoexistenceBtn" Classes="pill" Content="恢复 GearDeck 同步" HorizontalAlignment="Left" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- 专用多协议键盘全功能托管区（单层无缝复用统一顶栏与页签栏） -->
+        <ContentControl x:Name="LeobogContentHost" Grid.Row="2" IsVisible="False" />
     </Grid>
 </UserControl>

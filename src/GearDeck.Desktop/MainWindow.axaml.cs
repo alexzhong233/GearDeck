@@ -265,14 +265,6 @@ public partial class MainWindow : AppWindow
         Navigate("device", deviceId);
     }
 
-    public void OpenClassicDeviceDetail(string deviceId)
-    {
-        if (string.IsNullOrWhiteSpace(deviceId))
-            return;
-        try { Show(); Activate(); } catch { }
-        Navigate("device-classic", deviceId);
-    }
-
     public void OpenGamesPage()
     {
         ShowOrActivate();
@@ -331,11 +323,10 @@ public partial class MainWindow : AppWindow
         try
         {
             _suppressNavHandler = true;
-            bool sameActiveDevice = key is "device" or "device-classic"
+            bool sameActiveDevice = key == "device"
                 && !string.IsNullOrWhiteSpace(deviceId)
                 && string.Equals(_activeDeviceId, deviceId, StringComparison.OrdinalIgnoreCase)
-                && ((key == "device" && PageHost.Content is KeyboardStudioView or DeviceDetailView or LeobogHi98View)
-                    || (key == "device-classic" && PageHost.Content is DeviceDetailView));
+                && PageHost.Content is KeyboardStudioView or DeviceDetailView or LeobogHi98View;
             if (!sameActiveDevice)
                 PageHost.Content = GetOrCreatePage(key, deviceId);
             if (PageHost.Content is DevicesView devices)
@@ -343,8 +334,8 @@ public partial class MainWindow : AppWindow
             if (Loc.IsEnglish && PageHost.Content is AvaloniaObject ao)
                 Loc.ApplyToTree(ao);
 
-            _activeDeviceId = key is "device" or "device-classic" ? deviceId : null;
-            UpdateNavSelection(key == "device-classic" ? "device" : key, deviceId);
+            _activeDeviceId = key == "device" ? deviceId : null;
+            UpdateNavSelection(key, deviceId);
 
             if (addHistory)
             {
@@ -447,9 +438,6 @@ public partial class MainWindow : AppWindow
 
     private UserControl GetOrCreatePage(string key, string? deviceId = null)
     {
-        if (key == "device-classic" && !string.IsNullOrWhiteSpace(deviceId))
-            return new DeviceDetailView(deviceId);
-
         if (key == "device" && !string.IsNullOrWhiteSpace(deviceId))
         {
             if (IsKeyboardTargetDevice(deviceId))

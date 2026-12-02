@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using GearDeck.Core.Providers;
 
 namespace GearDeck.Core.Models;
@@ -48,7 +49,8 @@ public static class KeyboardLayoutCatalog
     private const double KeyH = 31.0;
     private const double Pad = 14.0;
 
-    public static KeyboardLayoutDescriptor LeobogHi98 { get; } = BuildLeobogHi98Layout();
+    public static KeyboardLayoutDescriptor Ansi98 { get; } = BuildAnsi98Layout();
+    public static KeyboardLayoutDescriptor LeobogHi98 => Ansi98;
     public static KeyboardLayoutDescriptor Ansi60 { get; } = BuildAnsi60Layout();
     public static KeyboardLayoutDescriptor Ansi65 { get; } = BuildAnsi65Layout();
     public static KeyboardLayoutDescriptor Ansi75 { get; } = BuildAnsi75Layout();
@@ -61,18 +63,48 @@ public static class KeyboardLayoutCatalog
         Ansi65,
         Ansi75,
         Ansi80,
-        LeobogHi98,
+        Ansi98,
         Ansi100,
     ];
 
+    private static readonly Regex MagneticNameRegex = new(
+        @"(HFX|\bHE\b|磁轴|Hall|Magnetic|Rapid\s*Trigger|MAD60|MAD68|Venom|FUN60|Nano68|Ace\s*60|Ace\s*68)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    public static bool IsMagneticSwitchKeyboard(
+        PeripheralDevice? device,
+        KeyboardMagneticCapabilities? magneticCaps = null)
+    {
+        if (magneticCaps?.SupportsMagneticSwitches == true)
+            return true;
+        if (device == null || device.Kind != DeviceKind.Keyboard)
+            return false;
+
+        if (device.VendorId is 0x31E3 or 0x03EB or 0x352D) // Wooting / DrunkDeer
+            return true;
+        if (device.VendorId == 0x0B05 && device.ProductId is 0x1C7D or 0x1B7E) // ROG Falchion Ace HFX / Ace 75 HE
+            return true;
+
+        string id = device.Id ?? string.Empty;
+        if (id.StartsWith("wooting:", StringComparison.OrdinalIgnoreCase)
+            || id.StartsWith("drunkdeer:", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return !string.IsNullOrWhiteSpace(device.Name) && MagneticNameRegex.IsMatch(device.Name);
+    }
+
     public static KeyboardLayoutDescriptor GetById(string? layoutId)
-        => All.FirstOrDefault(l => string.Equals(l.LayoutId, layoutId, StringComparison.OrdinalIgnoreCase)) ?? Ansi75;
+    {
+        if (string.Equals(layoutId, "leobog_hi98", StringComparison.OrdinalIgnoreCase))
+            return Ansi98;
+        return All.FirstOrDefault(l => string.Equals(l.LayoutId, layoutId, StringComparison.OrdinalIgnoreCase)) ?? Ansi75;
+    }
 
     public static KeyboardLayoutDescriptor ResolveDefaultLayout(PeripheralDevice? device)
     {
         if (device == null) return Ansi75;
         if (device.Id.StartsWith("leobog:", StringComparison.OrdinalIgnoreCase))
-            return LeobogHi98;
+            return Ansi98;
 
         string name = device.Name ?? string.Empty;
         if (name.Contains("60", StringComparison.OrdinalIgnoreCase)
@@ -92,8 +124,9 @@ public static class KeyboardLayoutCatalog
             || name.Contains("80", StringComparison.OrdinalIgnoreCase)
             || name.Contains("87", StringComparison.OrdinalIgnoreCase))
             return Ansi80;
-        if (name.Contains("98", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("100", StringComparison.OrdinalIgnoreCase)
+        if (name.Contains("98", StringComparison.OrdinalIgnoreCase))
+            return Ansi98;
+        if (name.Contains("100", StringComparison.OrdinalIgnoreCase)
             || name.Contains("104", StringComparison.OrdinalIgnoreCase)
             || name.Contains("108", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Scope II", StringComparison.OrdinalIgnoreCase))
@@ -102,27 +135,47 @@ public static class KeyboardLayoutCatalog
         return Ansi75;
     }
 
-    private static KeyboardLayoutDescriptor BuildLeobogHi98Layout()
+    public static PeripheralDevice? SelectActiveKeyboard(IEnumerable<PeripheralDevice>? devices)
     {
+        if (devices == null)
+            return null;
+
+        return devices
+            .Where(d => d.Kind == DeviceKind.Keyboard)
+            .OrderByDescending(d => d.Connected && !d.IsSleeping)
+            .ThenByDescending(d => d.Connected)
+            .ThenByDescending(d =>
+                string.Equals(d.Transport, "usb", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.Transport, "wired", StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault();
+    }
+
+    private static KeyboardLayoutDescriptor BuildAnsi98Layout()
+    {
+        double minX = Hi98CLayout.Keys.Min(k => k.X);
+        double minY = Hi98CLayout.Keys.Min(k => k.Y);
+        const double scale = 1.45;
+
         var keys = Hi98CLayout.Keys.Select(k => new KeyboardKeyDef(
             k.Id,
             k.Label,
             k.SubLabel,
             k.Row,
-            k.X,
-            k.Y,
-            k.Width,
-            k.Height,
+            Math.Round(Pad + (k.X - minX) * scale, 1),
+            Math.Round(Pad + (k.Y - minY) * scale, 1),
+            Math.Round(k.Width * scale, 1),
+            Math.Round(k.Height * scale, 1),
             MapHi98Zone(k.Zone),
             k.DefaultHidUsage,
             k.DefaultMatrixIndex)).ToList();
 
+        var (w, h) = MeasureCanvas(keys);
         return new KeyboardLayoutDescriptor(
-            "leobog_hi98",
-            "LEOBOG Hi98 / 98% (101 键)",
-            "101 键 98% 紧凑全能",
-            Hi98CLayout.CanvasWidth,
-            Hi98CLayout.CanvasHeight,
+            "ansi_98",
+            "98% 配列 (101 键)",
+            "98% 紧凑全能",
+            w,
+            h,
             keys);
     }
 
@@ -262,7 +315,7 @@ public static class KeyboardLayoutCatalog
             ("rctrl", "Ctrl", 1.25, KeyboardKeyZone.Modifiers, 0xE4, 0),
         ]);
         var (w, h) = MeasureCanvas(keys);
-        return new KeyboardLayoutDescriptor("ansi_60", "60% 紧凑 (61 键)", "60% 紧凑", w, h, keys);
+        return new KeyboardLayoutDescriptor("ansi_60", "60% 配列 (61 键)", "60% 紧凑", w, h, keys);
     }
 
     private static KeyboardLayoutDescriptor BuildAnsi65Layout()
@@ -327,7 +380,7 @@ public static class KeyboardLayoutCatalog
             ("right", "→", 1, KeyboardKeyZone.Navigation, 0x4F, 0),
         ]);
         var (w, h) = MeasureCanvas(keys);
-        return new KeyboardLayoutDescriptor("ansi_75", "75% 配列 (82 键 · 如魔导士 HFX / 客制化)", "75% 配列", w, h, keys);
+        return new KeyboardLayoutDescriptor("ansi_75", "75% 配列 (82 键)", "75% 配列", w, h, keys);
     }
 
     private static KeyboardLayoutDescriptor BuildAnsi80Layout()
@@ -390,7 +443,7 @@ public static class KeyboardLayoutCatalog
             ("right", "→", 1, KeyboardKeyZone.Navigation, 0x4F, 0),
         ]);
         var (w, h) = MeasureCanvas(keys);
-        return new KeyboardLayoutDescriptor("ansi_80", "80% TKL (87 键)", "80% TKL", w, h, keys);
+        return new KeyboardLayoutDescriptor("ansi_80", "80% TKL 配列 (87 键)", "80% TKL", w, h, keys);
     }
 
     private static KeyboardLayoutDescriptor BuildAnsi100Layout()

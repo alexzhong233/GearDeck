@@ -18,8 +18,23 @@ using GearDeck.Core;
 using GearDeck.Core.Hid;
 using GearDeck.Core.Providers;
 using GearDeck.Core.Services;
+using GearDeck.Desktop.Services;
 
 namespace GearDeck.Desktop.Views;
+
+public sealed record LeobogStudioHeaderSnapshot(
+    string TransportLabel,
+    Color TransportBg,
+    Color TransportFg,
+    string BatteryLabel,
+    bool CanWriteEeprom,
+    string WriteModeLabel,
+    bool IsBusy);
+
+public sealed record LeobogKeymapOverlaySnapshot(
+    string LayerName,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyList<string> CustomizedKeyIds);
 
 /// <summary>
 /// LEOBOG Hi98C Pro 独立驱动控制台：按键映射、RGB 灯光、硬件设置/备份与诊断日志。
@@ -49,8 +64,22 @@ public partial class LeobogHi98View : UserControl
         public TextBlock? SubLabel;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, LeobogKeymapOverlaySnapshot> KeymapOverlayCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool TryGetKeymapOverlaySnapshot(string? deviceId, out LeobogKeymapOverlaySnapshot? snapshot)
+    {
+        snapshot = null;
+        return !string.IsNullOrWhiteSpace(deviceId) && KeymapOverlayCache.TryGetValue(deviceId, out snapshot);
+    }
+
+    public event Action<LeobogStudioHeaderSnapshot>? StudioHeaderChanged;
+
     private readonly string _deviceId;
+    private readonly bool _embeddedInStudio;
     private LeobogHi98BackupService? _backupService;
+    private LocalDriverInfo? _localDriver;
+    private WebDriverInfo? _webDriver;
 
     private Hi98ConnectionTransport _transport = Hi98ConnectionTransport.Disconnected;
     private Hi98LedConfigBlock? _ledConfig;
@@ -72,6 +101,7 @@ public partial class LeobogHi98View : UserControl
 
     private bool _busy;
     private bool _binding;
+    private bool _attached;
     private bool _initialized;
     private bool _liveStreaming;
     private bool _liveSending;
@@ -82,12 +112,21 @@ public partial class LeobogHi98View : UserControl
     private readonly List<string> _log = [];
     private readonly List<(string Path, Hi98EepromBackupSnapshot Snapshot)> _backups = [];
 
-    public LeobogHi98View() : this(string.Empty) { }
+    public LeobogHi98View() : this(string.Empty, false) { }
 
-    public LeobogHi98View(string deviceId)
+    public LeobogHi98View(string deviceId, bool embeddedInStudio = false)
     {
         _deviceId = deviceId ?? string.Empty;
+        _embeddedInStudio = embeddedInStudio;
         InitializeComponent();
+
+        if (_embeddedInStudio)
+        {
+            HeaderCard.IsVisible = false;
+            InnerTabBar.IsVisible = false;
+            RootGrid.Margin = new Thickness(0);
+            InlineCommitKeymapBtn.IsVisible = true;
+        }
 
         WireEvents();
         BuildLayerButtons();
@@ -116,10 +155,11 @@ public partial class LeobogHi98View : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _attached = true;
         if (App.Devices == null) return;
 
         App.Devices.DevicesUpdated += OnDevicesUpdated;
-        if (!_initialized)
+        if (!_initialized || (_ledConfig == null && _currentBindings.Count == 0 && !_busy))
         {
             _initialized = true;
             _ = InitializeAsync();
@@ -128,6 +168,7 @@ public partial class LeobogHi98View : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _attached = false;
         if (App.Devices != null)
             App.Devices.DevicesUpdated -= OnDevicesUpdated;
         StopLiveStreaming(silent: true);
@@ -153,7 +194,7 @@ public partial class LeobogHi98View : UserControl
                 try { return Backup.LoadCalibration(); }
                 catch { return null; }
             });
-            if (!IsLoaded) return;
+            if (!_attached) return;
             if (loadedCalibration != null)
             {
                 _calibration = loadedCalibration;
@@ -170,7 +211,7 @@ public partial class LeobogHi98View : UserControl
         catch (Exception ex)
         {
             Diag.Log($"LeobogHi98View.InitializeAsync 异常: {ex.Message}");
-            if (IsLoaded) ShowStatus($"初始化失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"初始化失败：{ex.Message}", InfoBarSeverity.Error);
         }
     }
 
@@ -219,16 +260,34 @@ public partial class LeobogHi98View : UserControl
             ? "板载配置读取成功后可保存；休眠时间限制 60-1200 秒，禁止写入 0（永不休眠）。"
             : "无线模式严格只读：可查看参数，写入需切换 USB-C 有线。";
 
+        var links = device != null ? VendorDriverCatalog.Resolve(device) : new VendorDriverLinks(null, null);
+        _localDriver = links.Local;
+        _webDriver = links.Web;
+        LeobogLocalDriverBtn.IsVisible = _localDriver != null;
+        if (_localDriver != null) LeobogLocalDriverBtn.Content = _localDriver.DisplayName;
+        LeobogWebDriverBtn.IsVisible = _webDriver != null;
+        if (_webDriver != null) LeobogWebDriverBtn.Content = _webDriver.DisplayName;
+        LeobogDriversPanel.IsVisible = _localDriver != null || _webDriver != null;
+
         UpdateActionAvailability();
         UpdateBatteryFromDevice();
+        NotifyStudioHeaderChanged();
     }
 
     private void WireEvents()
     {
         BackBtn.Click += (_, _) => MainWindow.Instance?.OpenDevicesPage();
+        ShareProfileBtn.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is not Window owner) return;
+            var dev = App.LastDevices.FirstOrDefault(d => string.Equals(d.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
+            var caps = await App.Devices.QueryCapabilitiesAsync(_deviceId);
+            await GearDeck.Desktop.Controls.DeviceProfileShareDialog.ShowAsync(owner, dev, caps);
+        };
         BatteryButton.Click += async (_, _) => await LoadBatteryAsync();
         SyncBtn.Click += async (_, _) => await SyncFromKeyboardAsync();
         CommitKeymapBtn.Click += async (_, _) => await CommitCurrentLayerAsync();
+        InlineCommitKeymapBtn.Click += async (_, _) => await CommitCurrentLayerAsync();
 
         TabKeymapBtn.Click += (_, _) => SetTab("keymap");
         TabRgbBtn.Click += (_, _) => SetTab("rgb");
@@ -269,6 +328,23 @@ public partial class LeobogHi98View : UserControl
         BurnStaticBtn.Click += async (_, _) => await BurnStaticRgbAsync();
 
         SaveHardwareBtn.Click += async (_, _) => await SaveHardwareSettingsAsync();
+        BindLeobogLowBatteryPolicy();
+        LeobogLowBatEnableChk.IsCheckedChanged += (_, _) => SaveLeobogLowBatteryPolicy();
+        LeobogLowBatNotifyChk.IsCheckedChanged += (_, _) => SaveLeobogLowBatteryPolicy();
+        LeobogLowBatThresholdBox.ValueChanged += (_, _) => SaveLeobogLowBatteryPolicy();
+        LeobogLowBatPowerSaveChk.IsCheckedChanged += (_, _) => SaveLeobogLowBatteryPolicy();
+        LeobogLocalDriverBtn.Click += (_, _) =>
+        {
+            if (_localDriver == null) return;
+            var res = VendorDriverLauncher.LaunchLocal(_localDriver);
+            ShowStatus(res.Message, res.Launched ? InfoBarSeverity.Informational : InfoBarSeverity.Warning);
+        };
+        LeobogWebDriverBtn.Click += (_, _) =>
+        {
+            if (_webDriver == null) return;
+            var res = VendorDriverLauncher.LaunchWeb(_webDriver);
+            ShowStatus(res.Message, res.Launched ? InfoBarSeverity.Informational : InfoBarSeverity.Warning);
+        };
         ImportBackupBtn.Click += async (_, _) => await ImportAndRestoreAsync();
         OpenBackupFolderBtn.Click += async (_, _) => await OpenBackupFolderAsync();
         RestoreFnBtn.Click += async (_, _) => await RestoreFnAsync();
@@ -320,11 +396,81 @@ public partial class LeobogHi98View : UserControl
         else button.Classes.Remove("accent");
     }
 
+    private void BindLeobogLowBatteryPolicy()
+    {
+        if (string.IsNullOrWhiteSpace(_deviceId)) return;
+        bool prev = _binding;
+        _binding = true;
+        try
+        {
+            var policy = App.Settings.GetLowBatteryPolicy(_deviceId);
+            int eff = App.Settings.GetEffectiveLowBatteryThreshold(_deviceId);
+            LeobogLowBatEnableChk.IsChecked = policy.Enabled;
+            LeobogLowBatNotifyChk.IsChecked = policy.WindowsNotification;
+            LeobogLowBatThresholdBox.Maximum = 80;
+            LeobogLowBatThresholdBox.Minimum = 5;
+            LeobogLowBatThresholdBox.Value = Math.Clamp(eff, 5, 80);
+            LeobogLowBatPowerSaveChk.IsChecked = policy.AutoPowerSaveEnabled;
+        }
+        finally
+        {
+            _binding = prev;
+        }
+    }
+
+    private void SaveLeobogLowBatteryPolicy()
+    {
+        if (_binding || string.IsNullOrWhiteSpace(_deviceId)) return;
+        var existing = App.Settings.GetLowBatteryPolicy(_deviceId);
+        int? customThreshold = LeobogLowBatThresholdBox.Value is { } raw && double.IsFinite(raw)
+            ? Math.Clamp((int)Math.Round(raw), 5, 80)
+            : existing.CustomThresholdPercent;
+        App.Settings.Current.DeviceLowBatteryPolicies[_deviceId] = new DeviceLowBatteryPolicy
+        {
+            Enabled = LeobogLowBatEnableChk.IsChecked == true,
+            CustomThresholdPercent = customThreshold,
+            WindowsNotification = LeobogLowBatNotifyChk.IsChecked == true,
+            AutoPowerSaveEnabled = LeobogLowBatPowerSaveChk.IsChecked == true,
+            PowerSavePollingHz = existing.PowerSavePollingHz,
+            DimLightingOnLowBattery = true,
+        };
+        App.Settings.Save();
+        App.RefreshWidget();
+    }
+
+    public void SelectStudioTab(string tab) => SetTab(tab);
+
+    public async Task RefreshFromStudioAsync()
+    {
+        await LoadBatteryAsync();
+        await SyncFromKeyboardAsync();
+    }
+
+    public Task RefreshBatteryFromStudioAsync() => LoadBatteryAsync();
+
+    public LeobogStudioHeaderSnapshot GetHeaderSnapshot()
+    {
+        var bgBrush = TransportBadge.Background as ISolidColorBrush;
+        var fgBrush = TransportText.Foreground as ISolidColorBrush;
+        return new LeobogStudioHeaderSnapshot(
+            TransportText.Text ?? _transport.ShortBadge(),
+            bgBrush?.Color ?? Color.FromArgb(40, 148, 163, 184),
+            fgBrush?.Color ?? Color.FromRgb(148, 163, 184),
+            BatteryText.Text ?? "电量 --",
+            _transport.CanWriteEEPROM(),
+            WriteProtectText.Text ?? (_transport.CanWriteEEPROM() ? "USB 有线 · 可写入" : "无线只读保护"),
+            _busy);
+    }
+
+    private void NotifyStudioHeaderChanged()
+        => StudioHeaderChanged?.Invoke(GetHeaderSnapshot());
+
     private void SetBusy(bool busy)
     {
         _busy = busy;
         ShortStatusText.Text = busy ? "正在与键盘通信…" : string.Empty;
         UpdateActionAvailability();
+        NotifyStudioHeaderChanged();
     }
 
     private void UpdateActionAvailability()
@@ -336,6 +482,7 @@ public partial class LeobogHi98View : UserControl
         SyncBtn.IsEnabled = ready && !string.IsNullOrWhiteSpace(_deviceId);
         BatteryButton.IsEnabled = ready;
         CommitKeymapBtn.IsEnabled = ready && writable && TotalPendingCount > 0;
+        InlineCommitKeymapBtn.IsEnabled = ready && writable && TotalPendingCount > 0;
         StageMacBtn.IsEnabled = ready;
         CopyToWritableBtn.IsEnabled = ready;
         EnableMacEditableBtn.IsEnabled = ready && writable;
@@ -403,6 +550,7 @@ public partial class LeobogHi98View : UserControl
             BatteryText.Text = "有线 · 充电中";
             BatteryBar.Value = 100;
         }
+        NotifyStudioHeaderChanged();
     }
 
     private async Task LoadBatteryAsync()
@@ -424,7 +572,7 @@ public partial class LeobogHi98View : UserControl
                 int? pct = LeobogProvider.ReadBatteryOnce(_deviceId, out bool charging, out bool denied);
                 return (Percent: pct, Charging: charging, Denied: denied);
             });
-            if (!IsLoaded) return;
+            if (!_attached) return;
 
             if (transport == Hi98ConnectionTransport.UsbWired || result.Charging)
             {
@@ -452,7 +600,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) BatteryText.Text = "电量读取失败";
+            if (_attached) BatteryText.Text = "电量读取失败";
             AppendLog($"电量读取异常：{ex.Message}");
         }
         finally
@@ -484,7 +632,7 @@ public partial class LeobogHi98View : UserControl
                 AppendLog($"无线读取「{layer.Title}」键位页（请求命令 0x01 / 返回 0x41）…");
 
             var snapshot = await Task.Run(() => ReadLayerSnapshot(_deviceId, layer, _transport));
-            if (!IsLoaded) return;
+            if (!_attached) return;
 
             if (snapshot.Calibration != null)
                 _calibration = snapshot.Calibration;
@@ -517,7 +665,7 @@ public partial class LeobogHi98View : UserControl
         catch (Exception ex)
         {
             Diag.Log($"LeobogHi98View.SyncFromKeyboardAsync 异常: {ex.Message}");
-            if (IsLoaded) ShowStatus($"同步失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"同步失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -712,7 +860,7 @@ public partial class LeobogHi98View : UserControl
                 }
                 return (Ok: ok, Message: string.Join(" ", messages));
             });
-            if (!IsLoaded) return;
+            if (!_attached) return;
 
             if (outcome.Ok)
             {
@@ -729,7 +877,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"启用 Mac 可改键模式失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"启用 Mac 可改键模式失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -910,20 +1058,28 @@ public partial class LeobogHi98View : UserControl
         var normalText = new SolidColorBrush(Color.FromArgb(242, 255, 255, 255));
 
         var pending = PendingFor(_activeLayer);
+        var overlayLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var customizedKeys = new List<string>();
         foreach (var spec in Hi98CLayout.Keys)
         {
+            var record = GetDisplayRecord(spec);
+            int slot = SlotFor(spec);
+            bool isPending = pending.ContainsKey(slot);
+            bool isModified = isPending || !record.Bytes.AsSpan().SequenceEqual(Hi98CLayout.DefaultRecordFor(spec, _activeLayer).Bytes);
+            string overlayLbl = _activeLayer.IsBaseLayer ? record.DisplayLabel : (record.IsEmpty ? spec.Label : record.DisplayLabel);
+            if (overlayLbl.Length > 10) overlayLbl = overlayLbl[..10];
+            overlayLabels[spec.Id] = overlayLbl;
+            if (isModified)
+                customizedKeys.Add(spec.Id);
+
             if (!_keymapCells.TryGetValue(spec.Id, out var cell) || cell.Box == null || cell.Label == null)
                 continue;
 
-            var record = GetDisplayRecord(spec);
-            int slot = SlotFor(spec);
             bool isSelected = string.Equals(_selectedKeyId, spec.Id, StringComparison.Ordinal);
-            bool isPending = pending.ContainsKey(slot);
             bool isFn = record.IsFnKey;
             bool empty = record.IsEmpty;
 
-            string label = _activeLayer.IsBaseLayer ? record.DisplayLabel : (empty ? spec.Label : record.DisplayLabel);
-            if (label.Length > 10) label = label[..10];
+            string label = overlayLbl;
             cell.Label.Text = label;
             cell.Label.FontWeight = isSelected || isFn ? FontWeight.Bold : FontWeight.Medium;
             cell.Label.Foreground = empty && !_activeLayer.IsBaseLayer ? dimText : normalText;
@@ -937,6 +1093,9 @@ public partial class LeobogHi98View : UserControl
                 ? Color.FromRgb(30, 58, 95)
                 : (isFn ? Color.FromRgb(48, 38, 26) : Color.FromRgb(35, 40, 51)));
         }
+
+        if (!string.IsNullOrWhiteSpace(_deviceId))
+            KeymapOverlayCache[_deviceId] = new LeobogKeymapOverlaySnapshot(_activeLayer.Title, overlayLabels, customizedKeys);
     }
 
     private void RenderRgbCanvas()
@@ -1192,6 +1351,7 @@ public partial class LeobogHi98View : UserControl
         int currentCount = PendingCount;
         int totalCount = TotalPendingCount;
         CommitKeymapBtn.Content = $"写入改键 ({totalCount})";
+        InlineCommitKeymapBtn.Content = $"写入改键 ({totalCount})";
         PendingCountText.Text = totalCount == currentCount
             ? $"待写入 {totalCount} 处"
             : $"当前层 {currentCount} 处 · 全层共待写入 {totalCount} 处";
@@ -1227,7 +1387,7 @@ public partial class LeobogHi98View : UserControl
                 }
                 return list;
             });
-            if (!IsLoaded) return;
+            if (!_attached) return;
 
             bool allOk = results.All(r => r.Outcome.Success);
             foreach (var (layer, outcome) in results)
@@ -1257,7 +1417,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"写入改键失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"写入改键失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -1440,7 +1600,7 @@ public partial class LeobogHi98View : UserControl
         {
             var outcome = await Task.Run(() => LeobogProvider.WriteLedConfigWired(
                 _deviceId, next, $"保存板载灯效 {_selectedEffectId:X2}", Backup));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             ShowStatus(outcome.Message, outcome.Success ? InfoBarSeverity.Success : InfoBarSeverity.Error);
             AppendLog($"保存灯效：{outcome.Message}");
             if (outcome.Success && outcome.LedConfig != null)
@@ -1451,7 +1611,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"保存灯效失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"保存灯效失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -1555,7 +1715,7 @@ public partial class LeobogHi98View : UserControl
 
     private void OnLiveTick(object? sender, EventArgs e)
     {
-        if (!_liveStreaming || _busy || _liveSending || !IsLoaded) return;
+        if (!_liveStreaming || _busy || _liveSending || !_attached) return;
         var snapshot = new Dictionary<int, Hi98RgbColor>(_perKeyColors);
         _liveSending = true;
         _ = Task.Run(() =>
@@ -1581,7 +1741,7 @@ public partial class LeobogHi98View : UserControl
         {
             var outcome = await Task.Run(() => LeobogProvider.WritePerKeyRgbWired(
                 _deviceId, colors, "烧录单键静态配色", Backup));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             ShowStatus(outcome.Message, outcome.Success ? InfoBarSeverity.Success : InfoBarSeverity.Error);
             AppendLog($"烧录单键配色：{outcome.Message}");
             if (outcome.Success && outcome.LedConfig != null)
@@ -1592,7 +1752,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"烧录单键配色失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"烧录单键配色失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -1683,7 +1843,7 @@ public partial class LeobogHi98View : UserControl
         {
             var outcome = await Task.Run(() => LeobogProvider.WriteLedConfigWired(
                 _deviceId, next, "保存硬件设置", Backup));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             ShowStatus(outcome.Message, outcome.Success ? InfoBarSeverity.Success : InfoBarSeverity.Error);
             AppendLog($"保存硬件设置：{outcome.Message}");
             if (outcome.Success && outcome.LedConfig != null)
@@ -1695,7 +1855,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"保存硬件设置失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"保存硬件设置失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -1714,7 +1874,7 @@ public partial class LeobogHi98View : UserControl
                 try { return Backup.ListBackups(); }
                 catch { return []; }
             });
-            if (!IsLoaded) return;
+            if (!_attached) return;
             _backups.Clear();
             _backups.AddRange(list);
             BuildBackupList();
@@ -1800,13 +1960,13 @@ public partial class LeobogHi98View : UserControl
             if (string.IsNullOrWhiteSpace(path)) return;
 
             await Task.Run(() => Backup.ExportBackup(snapshot, path));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             ShowStatus($"已导出快照到 {Path.GetFileName(path)}。", InfoBarSeverity.Success);
             AppendLog($"导出备份：{Path.GetFileName(path)}");
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"导出快照失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"导出快照失败：{ex.Message}", InfoBarSeverity.Error);
         }
     }
 
@@ -1827,7 +1987,7 @@ public partial class LeobogHi98View : UserControl
         try
         {
             var outcome = await Task.Run(() => LeobogProvider.RestoreSnapshotWired(_deviceId, snapshot, Backup));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             ShowStatus(outcome.Message, outcome.Success ? InfoBarSeverity.Success : InfoBarSeverity.Error);
             AppendLog($"恢复快照：{outcome.Message}");
             if (outcome.Success)
@@ -1838,7 +1998,7 @@ public partial class LeobogHi98View : UserControl
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"恢复快照失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"恢复快照失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -1865,13 +2025,13 @@ public partial class LeobogHi98View : UserControl
             if (string.IsNullOrWhiteSpace(path)) return;
 
             var snapshot = await Task.Run(() => Backup.ImportBackup(path));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             AppendLog($"导入快照：{Path.GetFileName(path)}");
             await RestoreSnapshotAsync(snapshot);
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"导入快照失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"导入快照失败：{ex.Message}", InfoBarSeverity.Error);
         }
     }
 
@@ -1894,14 +2054,14 @@ public partial class LeobogHi98View : UserControl
         try
         {
             var outcome = await Task.Run(() => LeobogProvider.SurgicalRestoreFnWired(_deviceId, fnSlot, Backup));
-            if (!IsLoaded) return;
+            if (!_attached) return;
             ShowStatus(outcome.Message, outcome.Success ? InfoBarSeverity.Success : InfoBarSeverity.Error);
             AppendLog($"紧急恢复 Fn：{outcome.Message}");
             if (outcome.Success) await SyncFromKeyboardAsync();
         }
         catch (Exception ex)
         {
-            if (IsLoaded) ShowStatus($"恢复 Fn 键失败：{ex.Message}", InfoBarSeverity.Error);
+            if (_attached) ShowStatus($"恢复 Fn 键失败：{ex.Message}", InfoBarSeverity.Error);
         }
         finally
         {
@@ -1957,7 +2117,7 @@ public partial class LeobogHi98View : UserControl
         try
         {
             var interfaces = await Task.Run(() => LeobogProvider.InspectInterfaces(_deviceId));
-            if (!IsLoaded) return;
+            if (!_attached) return;
 
             InterfaceList.Children.Clear();
             if (interfaces.Count == 0)

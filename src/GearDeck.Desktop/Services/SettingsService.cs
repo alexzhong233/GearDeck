@@ -34,6 +34,9 @@ public sealed class DeviceLowBatteryPolicy
     public bool Enabled { get; set; } = true;
     public int? CustomThresholdPercent { get; set; }
     public bool WindowsNotification { get; set; } = true;
+    public bool AutoPowerSaveEnabled { get; set; }
+    public int PowerSavePollingHz { get; set; } = 1000;
+    public bool DimLightingOnLowBattery { get; set; } = true;
 }
 
 public sealed class CachedOnboardSlotInfo
@@ -80,16 +83,8 @@ public sealed class ScenarioPreset
     public int? PreferredMousePollingHz { get; set; }
     public string? PreferredMagneticPresetKind { get; set; }
     public bool ReduceLighting { get; set; }
-}
-
-public sealed class OfflineDeviceSnapshot
-{
-    public required string Id { get; set; }
-    public required string Name { get; set; }
-    public string Provider { get; set; } = "";
-    public DeviceKind Kind { get; set; }
-    public string? Transport { get; set; }
-    public DateTimeOffset LastSeenUtc { get; set; }
+    public Dictionary<string, string> PerDeviceTargets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> PerKeyboardMagneticTargets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class AppSettings
@@ -233,21 +228,11 @@ public sealed class AppSettings
 
     public Dictionary<string, string> PreferredKeyboardLayoutByDevice { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    public bool ScenariosEnabled { get; set; } = true;
+
     public List<ScenarioPreset> Scenarios { get; set; } = [];
 
     public string ActiveScenarioId { get; set; } = "";
-
-    public bool LowBatteryPowerSaveEnabled { get; set; }
-
-    public int LowBatteryPowerSavePollingHz { get; set; } = 1000;
-
-    public bool LowBatteryDimLighting { get; set; } = true;
-
-    public Dictionary<string, string> DeviceTags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-
-    public List<string> PinnedDeviceIds { get; set; } = [];
-
-    public Dictionary<string, OfflineDeviceSnapshot> LastKnownDevices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public ExitRestoreMode GetExitRestoreMode()
     {
@@ -458,9 +443,11 @@ public sealed class SettingsService
                 },
             ]);
         }
-        Current.DeviceTags ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        Current.PinnedDeviceIds ??= [];
-        Current.LastKnownDevices ??= new Dictionary<string, OfflineDeviceSnapshot>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sc in Current.Scenarios)
+        {
+            sc.PerDeviceTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            sc.PerKeyboardMagneticTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
         Current.FullscreenFallbackTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Current.DesktopDefaultTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Current.DeviceOnboardManifests ??= new Dictionary<string, CachedDeviceOnboardManifest>(StringComparer.OrdinalIgnoreCase);

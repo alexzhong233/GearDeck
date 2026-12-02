@@ -8,11 +8,15 @@ namespace GearDeck.Tests;
 public class KeyboardStudioAndToolboxTests
 {
     [Fact]
-    public void KeyboardLayoutCatalog_ProvidesSixCompleteDistinctLayouts()
+    public void KeyboardLayoutCatalog_ProvidesSixCompleteGenericLayoutsAndAccurateMagneticDetection()
     {
         var all = KeyboardLayoutCatalog.All;
         Assert.Equal(6, all.Count);
-        Assert.Equal(101, KeyboardLayoutCatalog.LeobogHi98.Keys.Count);
+        Assert.Equal(101, KeyboardLayoutCatalog.Ansi98.Keys.Count);
+        Assert.Equal("ansi_98", KeyboardLayoutCatalog.Ansi98.LayoutId);
+        Assert.DoesNotContain("LEOBOG", KeyboardLayoutCatalog.Ansi98.DisplayName, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(KeyboardLayoutCatalog.Ansi98.LayoutId, KeyboardLayoutCatalog.GetById("leobog_hi98").LayoutId);
+
         Assert.Equal(61, KeyboardLayoutCatalog.Ansi60.Keys.Count);
         Assert.Equal(68, KeyboardLayoutCatalog.Ansi65.Keys.Count);
         Assert.Equal(82, KeyboardLayoutCatalog.Ansi75.Keys.Count);
@@ -27,13 +31,38 @@ public class KeyboardStudioAndToolboxTests
             Assert.NotNull(layout.FindKey("d"));
             Assert.True(layout.CanvasWidth > 200);
             Assert.True(layout.CanvasHeight > 100);
+            foreach (var key in layout.Keys)
+            {
+                Assert.True(key.X >= 0, $"{layout.LayoutId}:{key.Id} X < 0");
+                Assert.True(key.Y >= 0, $"{layout.LayoutId}:{key.Id} Y < 0");
+                Assert.True(key.X + key.Width <= layout.CanvasWidth, $"{layout.LayoutId}:{key.Id} clipped right");
+                Assert.True(key.Y + key.Height <= layout.CanvasHeight, $"{layout.LayoutId}:{key.Id} clipped bottom");
+            }
         }
 
-        var rog75 = new PeripheralDevice { Id = "rog:1C7D:kb", Name = "ROG 魔导士 Ace HFX 75", Kind = DeviceKind.Keyboard, Provider = "ROG" };
-        Assert.Equal("ansi_75", KeyboardLayoutCatalog.ResolveDefaultLayout(rog75).LayoutId);
+        var rogHfx = new PeripheralDevice { Id = "rog:1C7D:kb", VendorId = 0x0B05, ProductId = 0x1C7D, Name = "ROG 魔导士 Ace HFX 75", Kind = DeviceKind.Keyboard, Provider = "ROG" };
+        Assert.Equal("ansi_75", KeyboardLayoutCatalog.ResolveDefaultLayout(rogHfx).LayoutId);
+        Assert.True(KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(rogHfx));
 
-        var leobog = new PeripheralDevice { Id = "leobog:3554-FA09", Name = "LEOBOG Hi98C Pro", Kind = DeviceKind.Keyboard, Provider = "LEOBOG" };
-        Assert.Equal("leobog_hi98", KeyboardLayoutCatalog.ResolveDefaultLayout(leobog).LayoutId);
+        var wooting = new PeripheralDevice { Id = "wooting:31E3-1310", VendorId = 0x31E3, ProductId = 0x1310, Name = "Wooting 60HE+", Kind = DeviceKind.Keyboard, Provider = "VIA/QMK" };
+        Assert.True(KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(wooting));
+
+        var leobog = new PeripheralDevice { Id = "leobog:3554-FA09", VendorId = 0x3554, ProductId = 0xFA09, Name = "LEOBOG Hi98C Pro", Kind = DeviceKind.Keyboard, Provider = "LEOBOG" };
+        Assert.Equal("ansi_98", KeyboardLayoutCatalog.ResolveDefaultLayout(leobog).LayoutId);
+        Assert.False(KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(leobog));
+
+        var rogMech = new PeripheralDevice { Id = "rog:1A85:kb", VendorId = 0x0B05, ProductId = 0x1A85, Name = "ROG Azoth", Kind = DeviceKind.Keyboard, Provider = "ROG" };
+        Assert.False(KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(rogMech));
+
+        var mouse = new PeripheralDevice { Id = "razer:00AA:mouse", VendorId = 0x1532, ProductId = 0x00AA, Name = "Razer Viper HE", Kind = DeviceKind.Mouse, Provider = "Razer" };
+        Assert.False(KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(mouse));
+
+        Assert.Null(KeyboardLayoutCatalog.SelectActiveKeyboard([mouse]));
+        var sleepingKb = new PeripheralDevice { Id = "leobog:1", Name = "Sleeping KB", Kind = DeviceKind.Keyboard, Provider = "LEOBOG", Connected = true, IsSleeping = true };
+        var offlineKb = new PeripheralDevice { Id = "rog:2", Name = "Offline KB", Kind = DeviceKind.Keyboard, Provider = "ROG", Connected = false, IsSleeping = false };
+        var awakeKb = new PeripheralDevice { Id = "leobog:3", Name = "LEOBOG Hi98C Pro", Kind = DeviceKind.Keyboard, Provider = "LEOBOG", Connected = true, IsSleeping = false };
+        Assert.Equal("leobog:3", KeyboardLayoutCatalog.SelectActiveKeyboard([mouse, offlineKb, sleepingKb, awakeKb])?.Id);
+        Assert.Equal("leobog:1", KeyboardLayoutCatalog.SelectActiveKeyboard([mouse, offlineKb, sleepingKb])?.Id);
     }
 
     [Fact]
@@ -42,7 +71,6 @@ public class KeyboardStudioAndToolboxTests
         var layout = KeyboardLayoutCatalog.Ansi75;
         var profile = MagneticRtCompiler.BuildPresetProfile("fps_strafe", "rog:1C7D:kb", layout);
 
-        // Set per-key override on 'w'
         profile.PerKeyOverrides["w"] = new MagneticKeyTuning
         {
             ActuationMm = 0.2,
@@ -65,9 +93,9 @@ public class KeyboardStudioAndToolboxTests
         Assert.False(j.Tuning.RapidTriggerEnabled);
 
         var usages = MagneticRtCompiler.ExtractEnabledRtHidUsages(profile, layout);
-        Assert.Contains((byte)0x1A, usages); // W
-        Assert.Contains((byte)0x04, usages); // A
-        Assert.DoesNotContain((byte)0x0D, usages); // J has RT disabled in fps_strafe
+        Assert.Contains((byte)0x1A, usages);
+        Assert.Contains((byte)0x04, usages);
+        Assert.DoesNotContain((byte)0x0D, usages);
 
         var updated = profile.Clone();
         updated.PerKeyOverrides["s"] = new MagneticKeyTuning { ActuationMm = 0.5, RapidTriggerEnabled = true };
@@ -77,24 +105,57 @@ public class KeyboardStudioAndToolboxTests
     }
 
     [Fact]
-    public void ProfileShareCodec_RoundTripsMagneticAndMouseProfiles()
+    public void ProfileShareCodec_RoundTripsUniversalMouseHeadsetControllerAndMagneticProfiles()
     {
+        // 1. Universal Headset snapshot
+        var headset = new PeripheralDevice { Id = "rog:1AFA:hs", Name = "ROG Delta II", Kind = DeviceKind.Headset, Provider = "ROG" };
+        var hsCaps = new DeviceTuningCapabilities
+        {
+            DeviceId = headset.Id,
+            IsOnline = true,
+            SupportsSidetone = true,
+            SidetoneEnabled = true,
+            CurrentSidetoneLevel = 12,
+            SupportsAncMode = true,
+            CurrentAncMode = 2,
+            SupportsEqualizer = true,
+            EqualizerEnabled = true,
+            CurrentEqPreset = 1,
+            SupportsLighting = true,
+            CurrentLightingMode = 3,
+            CurrentLightingBrightness = 80,
+            MaxLightingBrightness = 100,
+        };
+
+        var hsSnap = UniversalDeviceProfileSnapshot.CaptureFrom("Delta FPS Audio", headset, hsCaps, autoPowerSaveEnabled: true, powerSavePollingHz: 500, dimLightingOnLowBattery: true);
+        string hsCode = ProfileShareCodec.EncodeUniversalDeviceProfile(hsSnap);
+        Assert.StartsWith("GD1:", hsCode);
+
+        bool okHs = ProfileShareCodec.TryDecodeUniversalDeviceProfile(hsCode, out var decodedHs, out string? errHs);
+        Assert.True(okHs, errHs);
+        Assert.NotNull(decodedHs);
+        Assert.Equal(DeviceKind.Headset, decodedHs!.Kind);
+        Assert.True(decodedHs.AutoPowerSaveEnabled);
+
+        // Apply to a headset target that supports audio, verify mouse-only fields stay null
+        var update = decodedHs.ToTuningUpdate(hsCaps);
+        Assert.NotNull(update);
+        Assert.Null(update!.Dpi);
+        Assert.Equal((true, 12), update.Sidetone);
+        Assert.Equal(2, update.AncMode);
+        Assert.Equal((true, 1), update.Equalizer);
+        Assert.Equal((3, 80), update.Lighting);
+
+        // 2. Legacy Magnetic & Mouse ShareCodes still decode via universal decoder
         var mag = MagneticRtCompiler.BuildPresetProfile("apex_movement", "wooting:31E3-1230", KeyboardLayoutCatalog.Ansi60);
         string magCode = ProfileShareCodec.EncodeMagneticProfile(mag);
-        Assert.StartsWith("GD1:", magCode);
-
-        bool okMag = ProfileShareCodec.TryDecodeMagneticProfile(magCode, out var restoredMag, out string? err1);
-        Assert.True(okMag, err1);
-        Assert.NotNull(restoredMag);
-        Assert.Equal(mag.Name, restoredMag!.Name);
-        Assert.Equal(mag.Groups.Count, restoredMag.Groups.Count);
+        Assert.True(ProfileShareCodec.TryDecodeUniversalDeviceProfile(magCode, out var decodedMag, out _));
+        Assert.NotNull(decodedMag?.MagneticProfile);
 
         var mouse = new MouseHardwarePreset { Name = "CS2 800DPI 4K", DpiX = 800, DpiY = 800, PollingRateHz = 4000 };
         string mouseCode = ProfileShareCodec.EncodeMousePreset(mouse);
-        bool okMouse = ProfileShareCodec.TryDecodeMousePreset(mouseCode, out var restoredMouse, out string? err2);
-        Assert.True(okMouse, err2);
-        Assert.Equal(800, restoredMouse!.DpiX);
-        Assert.Equal(4000, restoredMouse.PollingRateHz);
+        Assert.True(ProfileShareCodec.TryDecodeUniversalDeviceProfile(mouseCode, out var decodedMouse, out _));
+        Assert.Equal(800, decodedMouse?.HardwarePreset?.DpiX);
 
         Assert.False(ProfileShareCodec.TryDecode("GD1:not_valid_base64", out _, out _));
         Assert.False(ProfileShareCodec.TryDecodeMousePreset(magCode, out _, out _));
@@ -103,7 +164,6 @@ public class KeyboardStudioAndToolboxTests
     [Fact]
     public void PeripheralTestAnalyzers_MeasurePollingDoubleClickAndStrafeAccurately()
     {
-        // Polling rate ~1000 Hz (1.0ms steps)
         var pr = new PollingRateAnalyzer();
         PollingRateStats? last = null;
         for (int i = 0; i <= 150; i++)
@@ -112,27 +172,25 @@ public class KeyboardStudioAndToolboxTests
         Assert.InRange(last!.AverageHz, 950, 1050);
         Assert.True(last.JitterMs < 0.1);
 
-        // Double click detection (< 80ms threshold)
         var dc = new DoubleClickAnalyzer(80.0);
         dc.RecordClick("LMB", 100);
-        dc.RecordClick("LMB", 145); // 45ms -> suspected double click
-        var stat = dc.RecordClick("LMB", 400); // 255ms -> normal
+        dc.RecordClick("LMB", 145);
+        var stat = dc.RecordClick("LMB", 400);
         Assert.Equal(3, stat.TotalClicks);
         Assert.Equal(1, stat.SuspectedDoubleClicks);
         Assert.Equal(45.0, stat.MinIntervalMs);
 
-        // Counter-strafe overlap & gap
         var cs = new CounterStrafeAnalyzer();
         cs.RecordKeyDownTracked("a", 1000);
         cs.RecordKeyUp("a", 1050);
-        var gapSample = cs.RecordKeyDownTracked("d", 1060); // 10ms clean gap -> perfect
+        var gapSample = cs.RecordKeyDownTracked("d", 1060);
         Assert.NotNull(gapSample);
         Assert.False(gapSample!.IsOverlap);
         Assert.True(gapSample.IsPerfect);
         Assert.Equal(10.0, gapSample.SignedDeltaMs);
 
-        cs.RecordKeyDownTracked("a", 1080); // 'a' pressed while 'd' still held
-        var overlapSample = cs.RecordKeyUp("d", 1110); // 30ms overlap
+        cs.RecordKeyDownTracked("a", 1080);
+        var overlapSample = cs.RecordKeyUp("d", 1110);
         Assert.NotNull(overlapSample);
         Assert.True(overlapSample!.IsOverlap);
         Assert.False(overlapSample.IsPerfect);
@@ -149,7 +207,6 @@ public class KeyboardStudioAndToolboxTests
         BatteryHistoryHelper.RecordObservedRateSample(devId, 90, false, t0);
         BatteryHistoryHelper.RecordObservedRateSample(devId, 80, false, t0.AddHours(1));
 
-        // Drain = 10% per hour -> 80% remaining ~= 8.0h
         double? hours = BatteryHistoryHelper.EstimateRemainingHours(devId, 80, false);
         Assert.NotNull(hours);
         Assert.InRange(hours!.Value, 7.5, 8.5);

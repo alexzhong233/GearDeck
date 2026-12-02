@@ -51,8 +51,9 @@
                     </Button>
                 </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock x:Name="BusyText" Text="读取中…" FontSize="12" Classes="subtle" IsVisible="False" />
+                <Button x:Name="ShareProfileBtn" Content="备份与分享" ToolTip.Tip="导出或导入全品类配置备份与 GD1 分享码" />
                 <Button x:Name="ReadCapsBtn" Content="重新读取设备参数" />
             </StackPanel>
         </Grid>
@@ -173,6 +174,21 @@
                     </Grid>
                     <CheckBox x:Name="DeviceLowBatNotifyChk" Content="弹窗通知" MinWidth="0"
                               IsCheckedChanged="OnDeviceLowBatCheckChanged" />
+                    <StackPanel x:Name="DeviceLowBatAutoPowerSavePanel" Spacing="6" IsVisible="False">
+                        <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,2" />
+                        <CheckBox x:Name="DeviceLowBatPowerSaveChk" Content="低电量自动降频节能" MinWidth="0"
+                                  IsCheckedChanged="OnDeviceLowBatCheckChanged" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <CheckBox x:Name="DeviceLowBatDimLightChk" Grid.Column="0" Content="低电同时降低背光" MinWidth="0"
+                                      VerticalAlignment="Center" IsCheckedChanged="OnDeviceLowBatCheckChanged" />
+                            <ComboBox x:Name="DeviceLowBatPollingCombo" Grid.Column="1" Width="104" VerticalAlignment="Center">
+                                <ComboBoxItem Content="1000 Hz" Tag="1000" />
+                                <ComboBoxItem Content="500 Hz" Tag="500" />
+                                <ComboBoxItem Content="250 Hz" Tag="250" />
+                                <ComboBoxItem Content="125 Hz" Tag="125" />
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

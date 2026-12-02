@@ -44,6 +44,7 @@ public sealed class TrayHostService : IDisposable
     private const uint CmdRefreshDevices = 1004;
     private const uint CmdOpenMacros = 1005;
     private const uint CmdShowOverlay = 1006;
+    private const uint CmdScenarioClear = 1099;
     private const uint CmdScenarioBase = 1100;
     private const uint CmdExit = 1009;
 
@@ -241,15 +242,20 @@ public sealed class TrayHostService : IDisposable
         AddAvaloniaMenuItem(menu, Loc.T("打开主面板 (GearDeck)"), _onOpenMain);
         AddAvaloniaMenuItem(menu, Loc.T("游戏与进程配置切换"), _onOpenGames);
         AddAvaloniaMenuItem(menu, Loc.T("鼠标宏中心"), _onOpenMacros);
-        AddAvaloniaMenuItem(menu, Loc.T("键位与磁轴 RT 速查浮层"), () => GearDeck.Desktop.Windows.KeymapOverlayWindow.ShowFor());
+        if (App.LastDevices.Any(d => d.Kind == GearDeck.Core.Models.DeviceKind.Keyboard))
+        {
+            AddAvaloniaMenuItem(menu, Loc.T("键位速查浮层"), () => GearDeck.Desktop.Windows.KeymapOverlayWindow.ShowFor());
+        }
         AddAvaloniaMenuItem(menu, GetWidgetToggleLabel(), _onToggleWidget);
         AddAvaloniaMenuItem(menu, Loc.T("立即刷新外设状态"), _onRefreshDevices);
 
         var scenarios = App.Settings?.Current.Scenarios;
-        if (scenarios is { Count: > 0 })
+        if (App.Settings?.Current.ScenariosEnabled == true && scenarios is { Count: > 0 })
         {
             menu.Items.Add(new NativeMenuItemSeparator());
             string activeId = App.Settings?.Current.ActiveScenarioId ?? "";
+            bool isNone = string.IsNullOrWhiteSpace(activeId);
+            AddAvaloniaMenuItem(menu, isNone ? $"✓ {Loc.T("默认（不应用）")}" : Loc.T("默认（不应用）"), () => App.Scenarios.ClearActiveScenario());
             foreach (var sc in scenarios)
             {
                 string scId = sc.Id;
@@ -446,6 +452,7 @@ public sealed class TrayHostService : IDisposable
                 case CmdShowOverlay: SafeInvoke(() => GearDeck.Desktop.Windows.KeymapOverlayWindow.ShowFor()); break;
                 case CmdToggleWidget: SafeInvoke(_onToggleWidget); break;
                 case CmdRefreshDevices: SafeInvoke(_onRefreshDevices); break;
+                case CmdScenarioClear: SafeInvoke(() => App.Scenarios.ClearActiveScenario()); break;
                 case CmdExit: SafeInvoke(_onExit); break;
                 default:
                     if (cmd >= CmdScenarioBase && cmd < CmdScenarioBase + 20)
@@ -495,15 +502,20 @@ public sealed class TrayHostService : IDisposable
             AppendMenuW(menu, MF_STRING, CmdOpenMain, Loc.T("打开主面板 (GearDeck)"));
             AppendMenuW(menu, MF_STRING, CmdOpenGames, Loc.T("游戏与进程配置切换"));
             AppendMenuW(menu, MF_STRING, CmdOpenMacros, Loc.T("鼠标宏中心"));
-            AppendMenuW(menu, MF_STRING, CmdShowOverlay, Loc.T("键位与磁轴 RT 速查浮层"));
+            if (App.LastDevices.Any(d => d.Kind == GearDeck.Core.Models.DeviceKind.Keyboard))
+            {
+                AppendMenuW(menu, MF_STRING, CmdShowOverlay, Loc.T("键位速查浮层"));
+            }
             AppendMenuW(menu, MF_STRING, CmdToggleWidget, GetWidgetToggleLabel());
             AppendMenuW(menu, MF_STRING, CmdRefreshDevices, Loc.T("立即刷新外设状态"));
 
             var scenarios = App.Settings?.Current.Scenarios;
-            if (scenarios is { Count: > 0 })
+            if (App.Settings?.Current.ScenariosEnabled == true && scenarios is { Count: > 0 })
             {
                 AppendMenuW(menu, MF_SEPARATOR, 0, null);
                 string activeId = App.Settings?.Current.ActiveScenarioId ?? "";
+                bool isNone = string.IsNullOrWhiteSpace(activeId);
+                AppendMenuW(menu, MF_STRING, CmdScenarioClear, isNone ? $"✓ {Loc.T("默认（不应用）")}" : Loc.T("默认（不应用）"));
                 for (int i = 0; i < Math.Min(scenarios.Count, 10); i++)
                 {
                     var sc = scenarios[i];

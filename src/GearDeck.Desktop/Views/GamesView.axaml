@@ -30,7 +30,7 @@
         <Grid Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto">
             <StackPanel Spacing="4">
                 <TextBlock Text="游戏与配置切换" FontSize="26" FontWeight="SemiBold" />
-                <TextBlock Classes="meta" Text="按游戏进程或全屏状态自动切换外设配置" />
+                <TextBlock Classes="meta" Text="按游戏进程、全屏状态或手动场景一键切换外设配置" />
             </StackPanel>
             <StackPanel x:Name="ViewSwitchSlot" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" />
         </Grid>
@@ -100,6 +100,7 @@
         <Grid Grid.Row="1" Grid.Column="1" Margin="12,12,0,0" RowDefinitions="Auto,*">
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
                 <Button x:Name="TabGamesBtn" Classes="accent" Tag="games" Padding="14,7" Content="游戏" />
+                <Button x:Name="TabScenariosBtn" Tag="scenarios" Padding="14,7" Content="场景模式" />
                 <Button x:Name="TabFullscreenBtn" Tag="fullscreen" Padding="14,7" Content="全屏策略" />
                 <Button x:Name="TabPresetsBtn" Tag="presets" Padding="14,7" Content="预设管理" />
             </StackPanel>
@@ -161,7 +162,40 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- TAB 2：全屏策略 -->
+                    <!-- TAB 2：手动场景模式 -->
+                    <StackPanel x:Name="PanelScenarios" Spacing="14" IsVisible="False">
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="16">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="手动场景切换" FontSize="17" FontWeight="SemiBold" />
+                                        <TextBlock Classes="meta" Text="默认不覆盖硬件配置；开启后可一键切换或从托盘菜单快速启用，点击卡片配置每台设备预设。" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="ScenariosEnableToggle" Grid.Column="1" Margin="12,0,10,0"
+                                                  Content="启用场景" OnContent="已开启" OffContent="已关闭"
+                                                  MinWidth="0" VerticalAlignment="Center" />
+                                    <Button x:Name="NewScenarioBtn" Grid.Column="2" Content="+ 新建场景"
+                                            Classes="accent" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                        CornerRadius="8" Padding="10,7">
+                                    <Grid x:Name="ScenarioStatusRow" ColumnDefinitions="*,Auto">
+                                        <TextBlock x:Name="ScenarioActiveStatusText" Grid.Column="0" Classes="meta"
+                                                   VerticalAlignment="Center" Text="当前状态：默认（不应用任何场景）" />
+                                        <Button x:Name="ClearScenarioBtn" Grid.Column="1" Classes="tool"
+                                                Content="恢复默认（不应用）" IsVisible="False" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+
+                                <Panel x:Name="ScenariosHost" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- TAB 3：全屏策略 -->
                     <StackPanel x:Name="PanelFullscreen" Spacing="14" IsVisible="False">
                         <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"

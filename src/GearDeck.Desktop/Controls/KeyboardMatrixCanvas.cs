@@ -37,6 +37,7 @@ public sealed class KeyboardMatrixCanvas : Viewbox
     private readonly HashSet<string> _pressedKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _dirtyKeys = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _keymapLabels = new(StringComparer.OrdinalIgnoreCase);
+    private string _dirtyBadgeText = "待写";
 
     private KeyboardLayoutDescriptor _layout = KeyboardLayoutCatalog.Ansi75;
     private KeyboardMatrixDisplayMode _mode = KeyboardMatrixDisplayMode.Magnetic;
@@ -80,7 +81,13 @@ public sealed class KeyboardMatrixCanvas : Viewbox
         _canvas.PointerMoved += OnCanvasPointerMoved;
         _canvas.PointerReleased += OnCanvasPointerReleased;
 
-        Child = _canvas;
+        Child = new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            ClipToBounds = true,
+            Background = _canvas.Background,
+            Child = _canvas,
+        };
         RebuildVisualTree();
     }
 
@@ -104,11 +111,12 @@ public sealed class KeyboardMatrixCanvas : Viewbox
         RefreshStyles();
     }
 
-    public void SetKeymapOverlay(IReadOnlyDictionary<string, string>? labels, IEnumerable<string>? dirtyKeyIds = null)
+    public void SetKeymapOverlay(IReadOnlyDictionary<string, string>? labels, IEnumerable<string>? dirtyKeyIds = null, string dirtyBadge = "待写")
     {
         _keymapLabels = labels != null
             ? new Dictionary<string, string>(labels, StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _dirtyBadgeText = string.IsNullOrWhiteSpace(dirtyBadge) ? "待写" : dirtyBadge;
         _dirtyKeys.Clear();
         if (dirtyKeyIds != null)
         {
@@ -171,8 +179,10 @@ public sealed class KeyboardMatrixCanvas : Viewbox
         _keyBadges.Clear();
         _keyGroupBars.Clear();
 
-        _canvas.Width = Math.Max(300, _layout.CanvasWidth);
-        _canvas.Height = Math.Max(140, _layout.CanvasHeight);
+        double maxRight = _layout.Keys.Count > 0 ? _layout.Keys.Max(k => k.X + k.Width) + 14.0 : 0;
+        double maxBottom = _layout.Keys.Count > 0 ? _layout.Keys.Max(k => k.Y + k.Height) + 14.0 : 0;
+        _canvas.Width = Math.Max(300, Math.Max(_layout.CanvasWidth, maxRight));
+        _canvas.Height = Math.Max(140, Math.Max(_layout.CanvasHeight, maxBottom));
 
         foreach (var key in _layout.Keys)
         {
@@ -185,14 +195,18 @@ public sealed class KeyboardMatrixCanvas : Viewbox
                 VerticalAlignment = VerticalAlignment.Top,
             };
 
+            double fontSize = key.Label.Length >= 5 && key.Width < 40 ? 7.5
+                : key.Label.Length > 3 ? 8.5
+                : 10.5;
             var labelText = new TextBlock
             {
                 Text = key.Label,
-                FontSize = key.Label.Length > 3 ? 8.5 : 10.5,
+                FontSize = fontSize,
                 FontWeight = FontWeight.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromRgb(0xEB, 0xF0, 0xF8)),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(1, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
 
@@ -308,7 +322,7 @@ public sealed class KeyboardMatrixCanvas : Viewbox
                 {
                     fill = Color.FromRgb(0x1E, 0x33, 0x4A);
                     stroke = Color.FromRgb(0x38, 0xBD, 0xF8);
-                    badge = "待写";
+                    badge = _dirtyBadgeText;
                 }
             }
             else if (_mode == KeyboardMatrixDisplayMode.Nkro)
@@ -340,7 +354,7 @@ public sealed class KeyboardMatrixCanvas : Viewbox
             badgeText.Text = badge;
             badgeText.IsVisible = !string.IsNullOrEmpty(badge);
             labelText.VerticalAlignment = badgeText.IsVisible ? VerticalAlignment.Top : VerticalAlignment.Center;
-            labelText.Margin = badgeText.IsVisible ? new Thickness(0, 4, 0, 0) : default;
+            labelText.Margin = badgeText.IsVisible ? new Thickness(1, 4, 1, 0) : new Thickness(1, 0);
             groupBar.IsVisible = showBar;
             groupBar.Background = new SolidColorBrush(barColor);
             ToolTip.SetTip(border, tip);

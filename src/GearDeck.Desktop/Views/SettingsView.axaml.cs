@@ -83,15 +83,6 @@ public partial class SettingsView : UserControl
         LaunchMinimizedSwitch.IsCheckedChanged += (_, _) => ApplySimpleToggle(s => s.LaunchMinimizedToTray = LaunchMinimizedSwitch.IsChecked == true);
         NotifySwitch.IsCheckedChanged += (_, _) => ApplySimpleToggle(s => s.NotifyOnProfileSwitch = NotifySwitch.IsChecked == true);
         GlobalLowBatNotifySwitch.IsCheckedChanged += (_, _) => ApplySimpleToggle(s => s.GlobalLowBatteryNotificationEnabled = GlobalLowBatNotifySwitch.IsChecked == true);
-        LowBatteryPowerSaveSwitch.IsCheckedChanged += (_, _) => ApplySimpleToggle(s => s.LowBatteryPowerSaveEnabled = LowBatteryPowerSaveSwitch.IsChecked == true);
-        LowBatteryPollingCombo.SelectionChanged += (_, _) =>
-        {
-            if (_binding || LowBatteryPollingCombo.SelectedItem is not ComboBoxItem ci || !int.TryParse(ci.Tag as string, out int hz))
-                return;
-            App.Settings.Current.LowBatteryPowerSavePollingHz = hz;
-            App.Settings.Save();
-            ShowAutoSavedHint();
-        };
         AutoCheckUpdateSwitch.IsCheckedChanged += (_, _) => ApplySimpleToggle(s => s.CheckUpdateOnStartup = AutoCheckUpdateSwitch.IsChecked == true);
 
         AutoYieldSwitch.IsCheckedChanged += (_, _) =>
@@ -173,8 +164,6 @@ public partial class SettingsView : UserControl
         StartupSwitch.IsChecked = App.Settings.Current.LaunchOnStartup;
         NotifySwitch.IsChecked = App.Settings.Current.NotifyOnProfileSwitch;
         GlobalLowBatNotifySwitch.IsChecked = App.Settings.Current.GlobalLowBatteryNotificationEnabled;
-        LowBatteryPowerSaveSwitch.IsChecked = App.Settings.Current.LowBatteryPowerSaveEnabled;
-        SelectLowBatteryPollingCombo(App.Settings.Current.LowBatteryPowerSavePollingHz);
         AutoYieldSwitch.IsChecked = App.Settings.Current.AutoYieldToVendorSoftware;
         DebugSwitch.IsChecked = App.Settings.Current.DebugModeEnabled;
         AutoCheckUpdateSwitch.IsChecked = App.Settings.Current.CheckUpdateOnStartup;
@@ -204,21 +193,6 @@ public partial class SettingsView : UserControl
             }
         }
         LanguageCombo.SelectedIndex = 0;
-    }
-
-    private void SelectLowBatteryPollingCombo(int hz)
-    {
-        string expected = Math.Clamp(hz, 125, 1000).ToString();
-        for (int i = 0; i < LowBatteryPollingCombo.Items.Count; i++)
-        {
-            if (LowBatteryPollingCombo.Items[i] is ComboBoxItem ci &&
-                string.Equals(ci.Tag as string, expected, StringComparison.Ordinal))
-            {
-                LowBatteryPollingCombo.SelectedIndex = i;
-                return;
-            }
-        }
-        LowBatteryPollingCombo.SelectedIndex = 0;
     }
 
     private void PopulateMirrorChannels(string currentUrl)

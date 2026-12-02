@@ -34,9 +34,9 @@
 
     <Grid x:Name="RootGrid" RowDefinitions="Auto,0,Auto,*" Margin="20,14,20,18">
 
-        <!-- 顶部：返回 / 标题 / 连接 / 电量 / 写保护 / 同步 / 写入改键 -->
-        <Border Grid.Row="0" Classes="card" Padding="12,10">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto" VerticalAlignment="Center">
+        <!-- 顶部：返回 / 标题 / 连接 / 电量 / 写保护 / 分享 / 同步 / 写入改键 -->
+        <Border x:Name="HeaderCard" Grid.Row="0" Classes="card" Padding="12,10">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto" VerticalAlignment="Center">
                 <Button x:Name="BackBtn" Grid.Column="0" Classes="pill" Content="‹ 设备总览"
                         ToolTip.Tip="返回设备总览" VerticalAlignment="Center" />
 
@@ -69,15 +69,17 @@
                 <TextBlock x:Name="ShortStatusText" Grid.Column="5" Classes="subtle" Margin="12,0"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                <Button x:Name="SyncBtn" Grid.Column="6" Classes="pill" Content="从键盘同步"
-                        Margin="8,0,0,0" VerticalAlignment="Center" />
-                <Button x:Name="CommitKeymapBtn" Grid.Column="7" Classes="pill accent" Margin="8,0,0,0"
+                <Button x:Name="ShareProfileBtn" Grid.Column="6" Classes="pill" Content="备份与分享"
+                        Margin="6,0,0,0" VerticalAlignment="Center" />
+                <Button x:Name="SyncBtn" Grid.Column="7" Classes="pill" Content="从键盘同步"
+                        Margin="6,0,0,0" VerticalAlignment="Center" />
+                <Button x:Name="CommitKeymapBtn" Grid.Column="8" Classes="pill accent" Margin="6,0,0,0"
                         Content="写入改键 (0)" VerticalAlignment="Center" />
             </Grid>
         </Border>
 
         <!-- 四个页签 -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="0,10,0,6">
+        <StackPanel x:Name="InnerTabBar" Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="0,10,0,6">
             <Button x:Name="TabKeymapBtn" Classes="tab accent" Content="按键映射" />
             <Button x:Name="TabRgbBtn" Classes="tab" Content="RGB 灯光" />
             <Button x:Name="TabSettingsBtn" Classes="tab" Content="设置与备份" />
@@ -91,11 +93,14 @@
                 <StackPanel x:Name="PanelKeymap" Spacing="12">
                     <Border Classes="card">
                         <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="*,Auto">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
                                 <TextBlock Text="映射层（Base / Fn1 / Fn2 可写 · Mac 预设为 Fn+E 固件只读）"
                                            FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <TextBlock x:Name="PendingCountText" Grid.Column="1" Classes="subtle"
                                            VerticalAlignment="Center" Text="待写入 0 处" />
+                                <Button x:Name="InlineCommitKeymapBtn" Grid.Column="2" Classes="pill accent"
+                                        Content="写入改键 (0)" VerticalAlignment="Center" Margin="10,0,0,0"
+                                        IsVisible="False" />
                             </Grid>
                             <WrapPanel x:Name="LayerButtonsPanel" />
                             <TextBlock x:Name="LayerHintText" Classes="subtle" />
@@ -136,8 +141,10 @@
                     </Border>
 
                     <Border Classes="card" Padding="8">
-                        <Viewbox Stretch="Uniform" MaxHeight="250">
-                            <Canvas x:Name="KeymapCanvas" Width="670" Height="208" Background="#FF141821" />
+                        <Viewbox Stretch="Uniform" MaxHeight="260">
+                            <Border CornerRadius="10" ClipToBounds="True" Background="#FF141821">
+                                <Canvas x:Name="KeymapCanvas" Width="670" Height="208" Background="#FF141821" />
+                            </Border>
                         </Viewbox>
                     </Border>
 
@@ -212,8 +219,10 @@
                     <Border Classes="card">
                         <StackPanel Spacing="9">
                             <TextBlock Text="单键调色画布（点击或拖拽键帽涂色）" FontSize="15" FontWeight="SemiBold" />
-                            <Viewbox Stretch="Uniform" MaxHeight="240">
-                                <Canvas x:Name="RgbCanvas" Width="670" Height="208" Background="#FF141821" />
+                            <Viewbox Stretch="Uniform" MaxHeight="250">
+                                <Border CornerRadius="10" ClipToBounds="True" Background="#FF141821">
+                                    <Canvas x:Name="RgbCanvas" Width="670" Height="208" Background="#FF141821" />
+                                </Border>
                             </Viewbox>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="画笔：" VerticalAlignment="Center" Classes="subtle" />
@@ -257,6 +266,26 @@
                                 <ToggleSwitch x:Name="WinLockSwitch" OnContent="Win / ⌘ 已锁定"
                                               OffContent="Win / ⌘ 未锁定" MinWidth="0" />
                                 <Button x:Name="SaveHardwareBtn" Classes="accent" Content="有线保存硬件参数" />
+                            </StackPanel>
+                            <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,2" />
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="低电量提醒与节能" FontSize="13" FontWeight="SemiBold" />
+                                <Grid ColumnDefinitions="Auto,Auto,Auto,*">
+                                    <CheckBox x:Name="LeobogLowBatEnableChk" Grid.Column="0" Content="启用低电量提醒" MinWidth="0" VerticalAlignment="Center" />
+                                    <ui:NumberBox x:Name="LeobogLowBatThresholdBox" Grid.Column="1" Width="84" Margin="12,0,4,0"
+                                                  Maximum="80" Minimum="5" SmallChange="1" LargeChange="5" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="%" Classes="subtle" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    <CheckBox x:Name="LeobogLowBatNotifyChk" Grid.Column="3" Content="弹窗通知" MinWidth="0" VerticalAlignment="Center" />
+                                </Grid>
+                                <CheckBox x:Name="LeobogLowBatPowerSaveChk" Content="无线低电量时自动降低背光节能" MinWidth="0" />
+                            </StackPanel>
+                            <StackPanel x:Name="LeobogDriversPanel" Spacing="6" IsVisible="False">
+                                <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,2" />
+                                <TextBlock Text="官方驱动与网页配置" FontSize="13" FontWeight="SemiBold" />
+                                <WrapPanel>
+                                    <Button x:Name="LeobogLocalDriverBtn" Classes="pill" Content="打开本地驱动" Margin="0,0,8,4" IsVisible="False" />
+                                    <Button x:Name="LeobogWebDriverBtn" Classes="pill" Content="打开网页驱动" Margin="0,0,0,4" IsVisible="False" />
+                                </WrapPanel>
                             </StackPanel>
                             <TextBlock x:Name="HardwareNoteText" Classes="subtle" />
                         </StackPanel>

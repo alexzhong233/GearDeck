@@ -49,6 +49,7 @@ public partial class GamesView : UserControl
     private readonly Dictionary<string, string?> _fgIconCache = new(StringComparer.OrdinalIgnoreCase);
     private List<RunningWindowProcess> _runningProcs = [];
     private UniformGrid? _gamesGrid;
+    private UniformGrid? _scenariosGrid;
     private UniformGrid? _quickCardsGrid;
     private UniformGrid? _presetsGrid;
     private string? _browsedExePath;
@@ -76,6 +77,7 @@ public partial class GamesView : UserControl
         {
             _isCardMode = isCard;
             RenderUnifiedGameLibrary();
+            RebuildScenarioCards();
             RebuildStrategyCards();
             RebuildDeviceQuickCards();
             RebuildPresetsUi();
@@ -83,6 +85,7 @@ public partial class GamesView : UserControl
 
         WireEvents();
         ScannedGamesHost.SizeChanged += (_, _) => UpdateGameLibraryColumns();
+        ScenariosHost.SizeChanged += (_, _) => UpdateUniformColumns(_scenariosGrid, ScenariosHost);
         DevicePresetsQuickHost.SizeChanged += (_, _) => UpdateUniformColumns(_quickCardsGrid, DevicePresetsQuickHost);
         PresetsHost.SizeChanged += (_, _) => UpdateUniformColumns(_presetsGrid, PresetsHost);
         Loaded += OnLoaded;
@@ -127,8 +130,22 @@ public partial class GamesView : UserControl
     private void WireEvents()
     {
         TabGamesBtn.Click += (_, _) => SelectTab("games");
+        TabScenariosBtn.Click += (_, _) => SelectTab("scenarios");
         TabFullscreenBtn.Click += (_, _) => SelectTab("fullscreen");
         TabPresetsBtn.Click += (_, _) => SelectTab("presets");
+        NewScenarioBtn.Click += async (_, _) => await OpenScenarioEditorDialogAsync(null);
+        ClearScenarioBtn.Click += (_, _) => App.Scenarios.ClearActiveScenario();
+        ScenariosEnableToggle.IsCheckedChanged += (_, _) =>
+        {
+            if (_binding) return;
+            bool enabled = ScenariosEnableToggle.IsChecked == true;
+            App.Settings.Current.ScenariosEnabled = enabled;
+            if (!enabled)
+                App.Settings.Current.ActiveScenarioId = string.Empty;
+            App.Settings.Save();
+            RebuildScenarioCards();
+            App.RefreshWidget();
+        };
     }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
@@ -136,6 +153,7 @@ public partial class GamesView : UserControl
         RefreshRunningProcList();
         RefreshAllUi();
         App.Devices.DevicesUpdated += OnDevicesUpdated;
+        App.Scenarios.ScenarioChanged += OnScenarioChanged;
         if (App.GameAuto != null)
             App.GameAuto.StatusChanged += OnAutoStatusChanged;
 
@@ -146,21 +164,25 @@ public partial class GamesView : UserControl
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
         App.Devices.DevicesUpdated -= OnDevicesUpdated;
+        App.Scenarios.ScenarioChanged -= OnScenarioChanged;
         if (App.GameAuto != null)
             App.GameAuto.StatusChanged -= OnAutoStatusChanged;
     }
 
     private void OnDevicesUpdated(IReadOnlyList<PeripheralDevice> _) => App.UiPost(RefreshAllUi);
+    private void OnScenarioChanged() => App.UiPost(RebuildScenarioCards);
     private void OnAutoStatusChanged() => App.UiPost(UpdateStatusBanner);
 
     private void SelectTab(string tabKey)
     {
-        _activeTab = tabKey is "fullscreen" or "presets" ? tabKey : "games";
+        _activeTab = tabKey is "scenarios" or "fullscreen" or "presets" ? tabKey : "games";
         PanelGames.IsVisible = _activeTab == "games";
+        PanelScenarios.IsVisible = _activeTab == "scenarios";
         PanelFullscreen.IsVisible = _activeTab == "fullscreen";
         PanelPresets.IsVisible = _activeTab == "presets";
 
         TabGamesBtn.Classes.Set("accent", _activeTab == "games");
+        TabScenariosBtn.Classes.Set("accent", _activeTab == "scenarios");
         TabFullscreenBtn.Classes.Set("accent", _activeTab == "fullscreen");
         TabPresetsBtn.Classes.Set("accent", _activeTab == "presets");
     }
@@ -174,9 +196,11 @@ public partial class GamesView : UserControl
             AutoSwitchToggle.IsChecked = s.AutoSwitchEnabled;
             NotifySwitchToggle.IsChecked = s.NotifyOnProfileSwitch;
             FullscreenMasterToggle.IsChecked = s.EnableExclusiveFullscreenFallback;
+            ScenariosEnableToggle.IsChecked = s.ScenariosEnabled;
 
             UpdateStatusBanner();
             RenderUnifiedGameLibrary();
+            RebuildScenarioCards();
             RebuildStrategyCards();
             RebuildDeviceQuickCards();
             RebuildCaptureMouseCombo();
@@ -685,7 +709,7 @@ public partial class GamesView : UserControl
                 targetsPanel.Children.Clear();
                 var devs = CollectTunableEntries(rule.PerMouseTargets);
                 var keyboards = (App.LastDevices ?? [])
-                    .Where(d => d.Kind == DeviceKind.Keyboard)
+                    .Where(d => KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(d))
                     .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 

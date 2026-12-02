@@ -6,8 +6,9 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Media;
+using FluentAvalonia.UI.Controls;
+using GearDeck.Core;
 using GearDeck.Core.Models;
 using GearDeck.Core.Services;
 using GearDeck.Desktop.Controls;
@@ -17,17 +18,21 @@ using GearDeck.Desktop.Windows;
 namespace GearDeck.Desktop.Views;
 
 /// <summary>
-/// 通用键盘控制工作台：兼容全品牌键盘（含完整嵌入 LEOBOG 驱动与通用磁轴单键/成组 RT）。
+/// 通用键盘控制工作台：自动区分磁轴键盘（开放单键/成组 RT 与预设）与普通机械键盘（直显数组与硬件驱动）。
 /// </summary>
 public partial class KeyboardStudioView : UserControl
 {
     private readonly string _deviceId;
+    private readonly bool _isLeobog;
     private readonly CounterStrafeAnalyzer _strafeAnalyzer = new();
     private KeyboardStudioCapabilities? _studioCaps;
     private KeyboardLayoutDescriptor _layout = KeyboardLayoutCatalog.Ansi75;
     private MagneticRtProfile _activeProfile = new();
-    private LeobogHi98View? _embeddedLeobogView;
+    private LeobogHi98View? _leobogView;
+    private string _leobogActiveTab = "keymap";
+    private string _baseSubtitle = string.Empty;
     private bool _binding;
+    private bool _hasMagnetic;
     private bool _initialTabChosen;
 
     public KeyboardStudioView() : this(string.Empty) { }
@@ -35,25 +40,41 @@ public partial class KeyboardStudioView : UserControl
     public KeyboardStudioView(string deviceId)
     {
         _deviceId = deviceId;
+        _isLeobog = _deviceId.StartsWith("leobog:", StringComparison.OrdinalIgnoreCase);
         InitializeComponent();
 
         LayoutCombo.ItemsSource = KeyboardLayoutCatalog.All;
         LayoutCombo.SelectionChanged += OnLayoutComboChanged;
         BackBtn.Click += (_, _) => MainWindow.Instance?.OpenDevicesPage();
+        RenameDeviceBtn.Click += async (_, _) => await RenameCurrentDeviceAsync();
+        PickImageBtn.Click += async (_, _) => await PickCurrentDeviceImageAsync();
+        PinTaskbarBtn.Click += (_, _) => PinCurrentKeyboardToBar();
+        ToolTip.SetTip(PinTaskbarBtn, OperatingSystem.IsMacOS() ? "固定到菜单栏" : "固定到任务栏");
         OpenOverlayBtn.Click += (_, _) => KeymapOverlayWindow.ShowFor(_deviceId);
-        OpenClassicDetailBtn.Click += (_, _) =>
+        ShareProfileBtn.Click += async (_, _) => await OpenUniversalShareDialogAsync();
+        ConnectionStatusBtn.Click += async (_, _) =>
         {
-            if (!string.IsNullOrWhiteSpace(_deviceId))
-                MainWindow.Instance?.OpenClassicDeviceDetail(_deviceId);
+            if (_leobogView != null)
+                await _leobogView.RefreshBatteryFromStudioAsync();
+            else
+                await InitializeAsync();
         };
-        RefreshStudioBtn.Click += async (_, _) => await InitializeAsync();
+        RefreshStudioBtn.Click += async (_, _) =>
+        {
+            if (_leobogView != null)
+                await _leobogView.RefreshFromStudioAsync();
+            await InitializeAsync();
+        };
 
         TabMagneticBtn.Click += (_, _) => SwitchTab("magnetic");
         TabHardwareBtn.Click += (_, _) => SwitchTab("hardware");
-        TabBackupBtn.Click += (_, _) => SwitchTab("backup");
+        TabLeobogKeymapBtn.Click += (_, _) => SwitchTab("leobog-keymap");
+        TabLeobogRgbBtn.Click += (_, _) => SwitchTab("leobog-rgb");
+        TabLeobogSettingsBtn.Click += (_, _) => SwitchTab("leobog-settings");
+        TabLeobogDiagBtn.Click += (_, _) => SwitchTab("leobog-diagnostics");
 
         WireMagneticRtEvents();
-        WireHardwareAndBackupEvents();
+        WireHardwareAndPowerSaveEvents();
 
         StudioCanvas.SelectionChanged += OnCanvasSelectionChanged;
         KeyDown += OnStudioKeyDown;
@@ -71,12 +92,19 @@ public partial class KeyboardStudioView : UserControl
         _binding = true;
         try
         {
-            if (settings.PreferredKeyboardLayoutByDevice.TryGetValue(_deviceId, out string? savedLayoutId))
+            if (_isLeobog)
+                _layout = KeyboardLayoutCatalog.Ansi98;
+            else if (settings.PreferredKeyboardLayoutByDevice.TryGetValue(_deviceId, out string? savedLayoutId))
                 _layout = KeyboardLayoutCatalog.GetById(savedLayoutId);
             else
                 _layout = KeyboardLayoutCatalog.ResolveDefaultLayout(dev);
 
             LayoutCombo.SelectedItem = _layout;
+            LayoutCombo.IsVisible = !_isLeobog;
+            LayoutCombo.IsEnabled = !_isLeobog;
+            ToolTip.SetTip(LayoutCombo, _isLeobog
+                ? "当前设备采用 101 键 98% 硬件矩阵"
+                : "切换用于显示与分组选取的物理键盘配列");
             StudioCanvas.SetLayout(_layout);
             KeymapPreviewCanvas.SetLayout(_layout);
             KeymapPreviewCanvas.SetDisplayMode(KeyboardMatrixDisplayMode.Keymap);
@@ -85,60 +113,173 @@ public partial class KeyboardStudioView : UserControl
                 ? (settings.DeviceCustomNames.TryGetValue(dev.Id, out string? customName) && !string.IsNullOrWhiteSpace(customName) ? customName : dev.Name)
                 : "通用键盘工作台";
             string transportText = string.IsNullOrWhiteSpace(dev?.Transport) ? "" : $" · {dev.Transport}";
-            DeviceSubtitleText.Text = $"{dev?.Provider ?? "Keyboard"}{transportText} · {_layout.FormFactorLabel}";
+            _baseSubtitle = $"{dev?.Provider ?? "Keyboard"}{transportText} · {_layout.FormFactorLabel}";
+            DeviceSubtitleText.Text = _baseSubtitle;
         }
         finally
         {
             _binding = false;
         }
 
-        _studioCaps = await App.Devices.QueryKeyboardStudioCapabilitiesAsync(_deviceId, dev);
-        bool isLeobog = _studioCaps.IsLeobog;
-        bool isMagnetic = _studioCaps.Magnetic?.SupportsMagneticSwitches == true;
+        if (_isLeobog)
+        {
+            _hasMagnetic = false;
+            MagneticBadge.IsVisible = false;
+            OpenOverlayBtn.IsVisible = true;
+            TabMagneticBtn.IsVisible = false;
+            TabHardwareBtn.IsVisible = false;
+            PanelMagnetic.IsVisible = false;
+            PanelHardware.IsVisible = false;
 
-        MagneticBadge.IsVisible = isMagnetic;
-        if (isMagnetic && _studioCaps.Magnetic != null)
-        {
-            MagneticBadgeText.Text = _studioCaps.Magnetic.SupportsPerKeyRapidTrigger ? "逐键磁轴 RT" : "全局 + 分组 RT";
-            MagneticCapDescText.Text = _studioCaps.Magnetic.Notes
-                ?? "三层覆盖优先级：全局默认 < 成组 RT < 单键覆写；支持左键框选或 Ctrl+点击多选按键加入分组。";
+            TabLeobogKeymapBtn.IsVisible = true;
+            TabLeobogRgbBtn.IsVisible = true;
+            TabLeobogSettingsBtn.IsVisible = true;
+            TabLeobogDiagBtn.IsVisible = true;
+            StudioTabBar.IsVisible = true;
+            LeobogContentHost.IsVisible = true;
+
+            if (_leobogView == null)
+            {
+                _leobogView = new LeobogHi98View(_deviceId, embeddedInStudio: true);
+                _leobogView.StudioHeaderChanged += ApplyLeobogHeaderSnapshot;
+                LeobogContentHost.Content = _leobogView;
+            }
+            ApplyLeobogHeaderSnapshot(_leobogView.GetHeaderSnapshot());
+
+            if (!_initialTabChosen)
+            {
+                _initialTabChosen = true;
+                SwitchTab("leobog-keymap");
+            }
+            else
+            {
+                SwitchTab($"leobog-{_leobogActiveTab}");
+            }
+
+            if (Loc.IsEnglish)
+                Loc.ApplyToTree(this);
+            return;
         }
-        else if (isLeobog)
+
+        TabLeobogKeymapBtn.IsVisible = false;
+        TabLeobogRgbBtn.IsVisible = false;
+        TabLeobogSettingsBtn.IsVisible = false;
+        TabLeobogDiagBtn.IsVisible = false;
+        LeobogContentHost.IsVisible = false;
+        WriteModeBadge.IsVisible = false;
+
+        if (dev != null)
         {
-            MagneticCapDescText.Text = "当前为 LEOBOG 机械轴键盘：本页可演练与管理磁轴分组方案（导出分享给磁轴设备），点击「按键与硬件驱动」可使用完整 101 键改键与 RGB 控制台。";
+            string connBadge = dev.BatteryPercent is { } pct
+                ? $"{(string.IsNullOrWhiteSpace(dev.Transport) ? "无线" : dev.Transport.ToUpperInvariant())} · 电量 {pct}%"
+                : (dev.Connected ? "已连接" : "离线");
+            ConnectionStatusText.Text = connBadge;
+            ConnectionStatusBtn.Background = new SolidColorBrush(dev.Connected
+                ? Color.FromArgb(40, 16, 185, 129)
+                : Color.FromArgb(40, 148, 163, 184));
+            ConnectionStatusText.Foreground = new SolidColorBrush(dev.Connected
+                ? Color.FromRgb(52, 211, 153)
+                : Color.FromRgb(148, 163, 184));
+            ConnectionStatusBtn.IsVisible = true;
         }
         else
         {
-            MagneticCapDescText.Text = "当前键盘为标准机械轴或尚未开放磁轴硬件协议，仍可在此设计/保存磁轴 RT 方案、训练急停或通过分享码跨机迁移。";
+            ConnectionStatusBtn.IsVisible = false;
         }
 
-        LoadProfilesForDevice();
-        BindGenericHardware(_studioCaps.BaseCapabilities, isLeobog);
+        _studioCaps = await App.Devices.QueryKeyboardStudioCapabilitiesAsync(_deviceId, dev);
+        _hasMagnetic = KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(dev, _studioCaps.Magnetic);
+
+        MagneticBadge.IsVisible = _hasMagnetic;
+        OpenOverlayBtn.IsVisible = true;
+        TabMagneticBtn.IsVisible = _hasMagnetic;
+        TabHardwareBtn.IsVisible = _hasMagnetic;
+        StudioTabBar.IsVisible = _hasMagnetic;
+
+        if (_hasMagnetic)
+        {
+            bool perKey = _studioCaps.Magnetic?.SupportsPerKeyRapidTrigger == true;
+            MagneticBadgeText.Text = perKey ? "逐键磁轴 RT" : "全局 + 分组 RT";
+            MagneticCapDescText.Text = _studioCaps.Magnetic?.Notes
+                ?? "三层覆盖优先级：全局默认 < 成组 RT < 单键覆写；支持左键框选或 Ctrl+点击多选按键加入分组。";
+            LoadProfilesForDevice();
+        }
+        else
+        {
+            PanelMagnetic.IsVisible = false;
+        }
+
+        BindGenericHardware(_studioCaps.BaseCapabilities, dev);
 
         if (!_initialTabChosen)
         {
             _initialTabChosen = true;
-            if (isLeobog)
-                SwitchTab("hardware");
-            else if (isMagnetic)
-                SwitchTab("magnetic");
-            else
-                SwitchTab("hardware");
+            SwitchTab(_hasMagnetic ? "magnetic" : "hardware");
+        }
+        else if (!_hasMagnetic)
+        {
+            SwitchTab("hardware");
         }
 
         if (Loc.IsEnglish)
             Loc.ApplyToTree(this);
     }
 
+    private void ApplyLeobogHeaderSnapshot(LeobogStudioHeaderSnapshot state)
+    {
+        ConnectionStatusBtn.IsVisible = true;
+        ConnectionStatusText.Text = $"{state.TransportLabel} · {state.BatteryLabel}";
+        ConnectionStatusBtn.Background = new SolidColorBrush(state.TransportBg);
+        ConnectionStatusText.Foreground = new SolidColorBrush(state.TransportFg);
+
+        WriteModeBadge.IsVisible = true;
+        WriteModeBadgeText.Text = state.WriteModeLabel;
+        WriteModeBadge.Background = new SolidColorBrush(state.CanWriteEeprom
+            ? Color.FromArgb(40, 16, 185, 129)
+            : Color.FromArgb(40, 251, 146, 60));
+        WriteModeBadgeText.Foreground = new SolidColorBrush(state.CanWriteEeprom
+            ? Color.FromRgb(52, 211, 153)
+            : Color.FromRgb(253, 186, 116));
+
+        DeviceSubtitleText.Text = state.IsBusy
+            ? $"{_baseSubtitle} · 正在与键盘通信…"
+            : _baseSubtitle;
+    }
+
     private void SwitchTab(string tab)
     {
-        PanelMagnetic.IsVisible = tab == "magnetic";
+        if (_isLeobog)
+        {
+            string innerTab = tab switch
+            {
+                "leobog-rgb" or "rgb" => "rgb",
+                "leobog-settings" or "settings" or "hardware" => "settings",
+                "leobog-diagnostics" or "diagnostics" => "diagnostics",
+                _ => "keymap",
+            };
+            _leobogActiveTab = innerTab;
+            PanelMagnetic.IsVisible = false;
+            PanelHardware.IsVisible = false;
+            LeobogContentHost.IsVisible = true;
+
+            SetTabAccent(TabLeobogKeymapBtn, innerTab == "keymap");
+            SetTabAccent(TabLeobogRgbBtn, innerTab == "rgb");
+            SetTabAccent(TabLeobogSettingsBtn, innerTab == "settings");
+            SetTabAccent(TabLeobogDiagBtn, innerTab == "diagnostics");
+
+            _leobogView?.SelectStudioTab(innerTab);
+            return;
+        }
+
+        if (!_hasMagnetic && tab == "magnetic")
+            tab = "hardware";
+
+        LeobogContentHost.IsVisible = false;
+        PanelMagnetic.IsVisible = _hasMagnetic && tab == "magnetic";
         PanelHardware.IsVisible = tab == "hardware";
-        PanelBackup.IsVisible = tab == "backup";
 
         SetTabAccent(TabMagneticBtn, tab == "magnetic");
         SetTabAccent(TabHardwareBtn, tab == "hardware");
-        SetTabAccent(TabBackupBtn, tab == "backup");
     }
 
     private static void SetTabAccent(Button btn, bool active)
@@ -161,24 +302,130 @@ public partial class KeyboardStudioView : UserControl
 
         _layout = layout;
         App.Settings.Current.PreferredKeyboardLayoutByDevice[_deviceId] = layout.LayoutId;
-        _activeProfile.LayoutId = layout.LayoutId;
+        if (_hasMagnetic)
+            _activeProfile.LayoutId = layout.LayoutId;
         App.Settings.Save();
 
         StudioCanvas.SetLayout(layout);
         KeymapPreviewCanvas.SetLayout(layout);
-        StudioCanvas.SetMagneticProfile(_activeProfile);
-        DeviceSubtitleText.Text = $"{(_studioCaps?.BaseCapabilities != null ? "" : "")}{layout.FormFactorLabel}";
+        if (_hasMagnetic)
+            StudioCanvas.SetMagneticProfile(_activeProfile);
+
         var dev = App.LastDevices.FirstOrDefault(d => string.Equals(d.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
-        if (dev != null)
+        string transportText = string.IsNullOrWhiteSpace(dev?.Transport) ? "" : $" · {dev.Transport}";
+        DeviceSubtitleText.Text = $"{dev?.Provider ?? "Keyboard"}{transportText} · {layout.FormFactorLabel}";
+    }
+
+    private async Task RenameCurrentDeviceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_deviceId) || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var currentDev = App.LastDevices.FirstOrDefault(x => string.Equals(x.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
+        if (currentDev == null)
+            return;
+
+        var box = new TextBox
         {
-            string transportText = string.IsNullOrWhiteSpace(dev.Transport) ? "" : $" · {dev.Transport}";
-            DeviceSubtitleText.Text = $"{dev.Provider}{transportText} · {layout.FormFactorLabel}";
+            Text = currentDev.Name,
+            Watermark = "输入自定义名称或绑定真实设备型号",
+        };
+        var dialog = new ContentDialog
+        {
+            Title = "重命名 / 绑定设备真实型号",
+            Content = box,
+            PrimaryButtonText = "保存",
+            SecondaryButtonText = "恢复默认",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        var result = await dialog.ShowAsync(owner);
+        if (result == ContentDialogResult.Primary)
+        {
+            string nextName = (box.Text ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(nextName)) return;
+            App.Settings.Current.DeviceCustomNames[_deviceId] = nextName;
+            ReceiverModelRegistry.SetCustomName(_deviceId, nextName);
+            App.Settings.Save();
+            currentDev.Name = nextName;
+            DeviceTitleText.Text = nextName;
+            App.RefreshWidget();
+            _ = DeviceImageService.EnsureAutoCloudImagesAsync([currentDev], forceRecheck: true);
+            MainWindow.ShowToast($"已将设备名称更新为「{nextName}」。", InfoBarSeverity.Success);
         }
+        else if (result == ContentDialogResult.Secondary)
+        {
+            App.Settings.Current.DeviceCustomNames.Remove(_deviceId);
+            ReceiverModelRegistry.SetCustomName(_deviceId, null);
+            App.Settings.Save();
+            App.RequestRefresh();
+            MainWindow.ShowToast("已恢复默认设备名称。", InfoBarSeverity.Informational);
+        }
+    }
+
+    private async Task PickCurrentDeviceImageAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_deviceId) || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var dev = App.LastDevices.FirstOrDefault(x => string.Equals(x.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
+        if (dev == null)
+            return;
+        if (await DeviceImagePickerDialog.ShowAsync(owner, dev))
+            App.RefreshWidget();
+    }
+
+    private void PinCurrentKeyboardToBar()
+    {
+        if (string.IsNullOrWhiteSpace(_deviceId))
+            return;
+        const string groupId = "builtin:keyboard";
+        App.Settings.Current.RemovedBuiltinGroups?.RemoveAll(x => string.Equals(x, groupId, StringComparison.OrdinalIgnoreCase));
+        App.Settings.EnsureDefaults();
+        var cfg = App.Settings.Current.TaskbarGroups.FirstOrDefault(g => g.GroupId == groupId);
+        if (cfg == null)
+        {
+            cfg = new TaskbarGroupConfig { GroupId = groupId, Visible = true };
+            App.Settings.Current.TaskbarGroups.Add(cfg);
+        }
+        cfg.Visible = true;
+        cfg.DefaultDeviceId = _deviceId;
+        App.Settings.Current.WidgetVisible = true;
+        App.Settings.Save();
+        App.RefreshWidget();
+        MainWindow.ShowToast(OperatingSystem.IsMacOS() ? "已固定到菜单栏对应分组。" : "已固定到任务栏对应分组。", InfoBarSeverity.Success);
+    }
+
+    private async Task OpenUniversalShareDialogAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var dev = App.LastDevices.FirstOrDefault(d => string.Equals(d.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
+        var baseCaps = _studioCaps?.BaseCapabilities ?? await App.Devices.QueryCapabilitiesAsync(_deviceId);
+        await DeviceProfileShareDialog.ShowAsync(
+            owner,
+            dev,
+            baseCaps,
+            activeMagnetic: _hasMagnetic ? _activeProfile : null,
+            onMagneticImported: imported =>
+            {
+                if (!_hasMagnetic) return;
+                _activeProfile = imported;
+                LoadProfilesForDevice();
+                SwitchTab("magnetic");
+            },
+            onHardwareApplied: updatedCaps =>
+            {
+                if (_studioCaps != null)
+                {
+                    _studioCaps.BaseCapabilities = updatedCaps;
+                    BindGenericHardware(updatedCaps, dev);
+                }
+            });
     }
 
     private void OnStudioKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!PanelMagnetic.IsVisible || e.Source is TextBox)
+        if (!_hasMagnetic || !PanelMagnetic.IsVisible || e.Source is TextBox)
             return;
         string? keyId = MapAvaloniaKeyToId(e.Key);
         if (keyId == null) return;
@@ -187,7 +434,7 @@ public partial class KeyboardStudioView : UserControl
 
     private void OnStudioKeyUp(object? sender, KeyEventArgs e)
     {
-        if (!PanelMagnetic.IsVisible || e.Source is TextBox)
+        if (!_hasMagnetic || !PanelMagnetic.IsVisible || e.Source is TextBox)
             return;
         string? keyId = MapAvaloniaKeyToId(e.Key);
         if (keyId == null) return;
@@ -207,6 +454,44 @@ public partial class KeyboardStudioView : UserControl
         StudioStrafeLiveText.Text = string.Create(
             CultureInfo.InvariantCulture,
             $"最近 {stats.Latest.PairLabel}：{Math.Abs(stats.Latest.SignedDeltaMs):0.0} ms（{dirLabel}） | 近 {stats.SampleCount} 次均值 {stats.AvgAbsDeltaMs:0.0} ms | 完美急停率 (≤15ms)：{stats.PerfectRatePercent:0}%");
+    }
+
+    internal static string? ResolveAvaloniaKeyToLayoutId(Key key, KeyboardLayoutDescriptor? layout)
+    {
+        if (layout != null)
+        {
+            string[]? candidates = key switch
+            {
+                Key.Back => ["bsp", "backspace"],
+                Key.CapsLock => ["caps", "capslock"],
+                Key.Delete => ["del", "delete"],
+                Key.Insert => ["ins", "insert"],
+                Key.OemPipe => ["bslash", "backslash"],
+                Key.Divide => ["numdiv", "num_slash"],
+                Key.Multiply => ["nummul", "num_star"],
+                Key.Subtract => ["numsub", "num_minus"],
+                Key.Add => ["numadd", "num_plus"],
+                Key.Decimal => ["numdot", "num_dot"],
+                _ => null,
+            };
+            if (candidates != null)
+            {
+                foreach (string candidate in candidates)
+                {
+                    if (layout.FindKey(candidate) != null)
+                        return candidate;
+                }
+            }
+
+            if (key is Key.D0 or Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D6 or Key.D7 or Key.D8 or Key.D9)
+            {
+                string numKey = key.ToString()[1..];
+                if (layout.FindKey(numKey) != null)
+                    return numKey;
+            }
+        }
+
+        return MapAvaloniaKeyToId(key);
     }
 
     internal static string? MapAvaloniaKeyToId(Key key) => key switch
@@ -247,14 +532,68 @@ public partial class KeyboardStudioView : UserControl
         Key.D8 => "8",
         Key.D9 => "9",
         Key.D0 => "0",
+        Key.F1 => "f1",
+        Key.F2 => "f2",
+        Key.F3 => "f3",
+        Key.F4 => "f4",
+        Key.F5 => "f5",
+        Key.F6 => "f6",
+        Key.F7 => "f7",
+        Key.F8 => "f8",
+        Key.F9 => "f9",
+        Key.F10 => "f10",
+        Key.F11 => "f11",
+        Key.F12 => "f12",
+        Key.OemTilde => "grave",
+        Key.OemMinus => "minus",
+        Key.OemPlus => "equal",
+        Key.OemOpenBrackets => "lbracket",
+        Key.OemCloseBrackets => "rbracket",
+        Key.OemPipe => "bslash",
+        Key.OemSemicolon => "semicolon",
+        Key.OemQuotes => "quote",
+        Key.OemComma => "comma",
+        Key.OemPeriod => "period",
+        Key.OemQuestion => "slash",
         Key.Space => "space",
         Key.LeftShift => "lshift",
+        Key.RightShift => "rshift",
         Key.LeftCtrl => "lctrl",
+        Key.RightCtrl => "rctrl",
         Key.LeftAlt => "lalt",
+        Key.RightAlt => "ralt",
+        Key.LWin => "lwin",
+        Key.RWin => "rwin",
+        Key.CapsLock => "caps",
         Key.Tab => "tab",
         Key.Escape => "esc",
         Key.Enter => "enter",
         Key.Back => "bsp",
+        Key.Delete => "del",
+        Key.Insert => "ins",
+        Key.Home => "home",
+        Key.End => "end",
+        Key.PageUp => "pgup",
+        Key.PageDown => "pgdn",
+        Key.PrintScreen => "prtsc",
+        Key.Scroll => "scrlk",
+        Key.Pause => "pause",
+        Key.NumLock => "numlock",
+        Key.NumPad0 => "num0",
+        Key.NumPad1 => "num1",
+        Key.NumPad2 => "num2",
+        Key.NumPad3 => "num3",
+        Key.NumPad4 => "num4",
+        Key.NumPad5 => "num5",
+        Key.NumPad6 => "num6",
+        Key.NumPad7 => "num7",
+        Key.NumPad8 => "num8",
+        Key.NumPad9 => "num9",
+        Key.Divide => "numdiv",
+        Key.Multiply => "nummul",
+        Key.Subtract => "numsub",
+        Key.Add => "numadd",
+        Key.Decimal => "numdot",
         Key.Up => "up",
         Key.Down => "down",
         Key.Left => "left",

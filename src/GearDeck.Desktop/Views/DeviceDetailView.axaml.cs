@@ -132,7 +132,9 @@ public partial class DeviceDetailView : UserControl
         // XAML 已声明大部分事件处理器；此处只绑定 XAML 未声明的控件，避免重复订阅。
         BackBtn.Click += (_, _) => NavigateBack();
         ReadCapsBtn.Click += OnRetryProbe;
+        ShareProfileBtn.Click += async (_, _) => await OpenShareDialogAsync();
         DeviceLowBatThresholdBox.ValueChanged += (_, _) => OnDeviceLowBatThresholdChanged();
+        DeviceLowBatPollingCombo.SelectionChanged += (_, _) => OnDeviceLowBatPollingChanged();
         LocalDriverBtn.Click += (_, _) => LaunchLocalDriver();
         WebDriverBtn.Click += (_, _) => LaunchWebDriver();
         ResumeCoexistenceBtn.Click += (_, _) => ResumeCoexistence();
@@ -572,6 +574,9 @@ public partial class DeviceDetailView : UserControl
             int eff = App.Settings.GetEffectiveLowBatteryThreshold(_deviceId);
             DeviceLowBatEnableChk.IsChecked = policy.Enabled;
             DeviceLowBatNotifyChk.IsChecked = policy.WindowsNotification;
+            DeviceLowBatPowerSaveChk.IsChecked = policy.AutoPowerSaveEnabled;
+            DeviceLowBatDimLightChk.IsChecked = policy.DimLightingOnLowBattery;
+            SelectDeviceLowBatPolling(policy.PowerSavePollingHz);
             SafeSetNumberBox(DeviceLowBatThresholdBox, 5, 80, 1, eff);
         }
         finally
@@ -579,6 +584,23 @@ public partial class DeviceDetailView : UserControl
             _binding = false;
         }
     }
+
+    private void SelectDeviceLowBatPolling(int hz)
+    {
+        string target = (hz <= 0 ? 1000 : hz).ToString();
+        for (int i = 0; i < DeviceLowBatPollingCombo.Items.Count; i++)
+        {
+            if (DeviceLowBatPollingCombo.Items[i] is ComboBoxItem ci && string.Equals(ci.Tag as string, target, StringComparison.Ordinal))
+            {
+                DeviceLowBatPollingCombo.SelectedIndex = i;
+                return;
+            }
+        }
+        DeviceLowBatPollingCombo.SelectedIndex = 0;
+    }
+
+    private int GetSelectedDeviceLowBatPollingHz()
+        => DeviceLowBatPollingCombo.SelectedItem is ComboBoxItem ci && int.TryParse(ci.Tag as string, out int hz) ? hz : 1000;
 
     private void SaveDeviceLowBatteryPolicy(int? customThreshold)
     {
@@ -588,9 +610,31 @@ public partial class DeviceDetailView : UserControl
             Enabled = DeviceLowBatEnableChk.IsChecked == true,
             CustomThresholdPercent = customThreshold,
             WindowsNotification = DeviceLowBatNotifyChk.IsChecked == true,
+            AutoPowerSaveEnabled = DeviceLowBatPowerSaveChk.IsChecked == true,
+            PowerSavePollingHz = GetSelectedDeviceLowBatPollingHz(),
+            DimLightingOnLowBattery = DeviceLowBatDimLightChk.IsChecked == true,
         };
         App.Settings.Save();
         App.RefreshWidget();
+    }
+
+    private void OnDeviceLowBatPollingChanged()
+    {
+        if (_binding || string.IsNullOrWhiteSpace(_deviceId)) return;
+        SaveDeviceLowBatteryPolicy(App.Settings.GetLowBatteryPolicy(_deviceId).CustomThresholdPercent);
+    }
+
+    private async Task OpenShareDialogAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var currentDev = App.LastDevices.FirstOrDefault(d => string.Equals(d.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
+        await DeviceProfileShareDialog.ShowAsync(
+            owner,
+            currentDev,
+            _caps,
+            activeMagnetic: null,
+            onHardwareApplied: updatedCaps => BindCapabilities(updatedCaps));
     }
 
     private void OnDeviceLowBatCheckChanged(object? sender, RoutedEventArgs e)
@@ -809,6 +853,13 @@ public partial class DeviceDetailView : UserControl
 
             // 灯光调节：当前设备未提供鼠标 HID 写灯能力，默认屏蔽不展示
             LightingSection.IsVisible = false;
+
+            bool isWirelessCapable = !(currentDev?.Transport?.Contains("USB", StringComparison.OrdinalIgnoreCase) == true
+                || string.Equals(currentDev?.Transport, "Wired", StringComparison.OrdinalIgnoreCase));
+            bool canAutoPowerSave = isWirelessCapable && (caps.SupportedPollingRates.Count > 0 || caps.SupportsLighting);
+            DeviceLowBatAutoPowerSavePanel.IsVisible = canAutoPowerSave;
+            DeviceLowBatPollingCombo.IsVisible = caps.SupportedPollingRates.Count > 0;
+            DeviceLowBatDimLightChk.IsVisible = caps.SupportsLighting;
 
             LeobogReadOnlyText.IsVisible = leobogWireless;
             if (leobogWireless)

@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using GearDeck.Core.Models;
 using GearDeck.Core.Services;
 using GearDeck.Desktop.Controls;
@@ -24,6 +25,10 @@ public partial class ToolboxView : UserControl
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly HashSet<string> _pressedKeys = new(StringComparer.OrdinalIgnoreCase);
     private int _maxConcurrentKeys;
+    private bool _suppressLayoutSelection;
+    private bool _userManuallySelectedLayout;
+    private string? _lastDetectedKeyboardId;
+    private bool _devicesSubscribed;
 
     public ToolboxView()
     {
@@ -54,19 +59,43 @@ public partial class ToolboxView : UserControl
         };
 
         ToolboxLayoutCombo.ItemsSource = KeyboardLayoutCatalog.All;
-        ToolboxLayoutCombo.SelectedItem = KeyboardLayoutCatalog.Ansi75;
         ToolboxLayoutCombo.SelectionChanged += (_, _) =>
         {
             if (ToolboxLayoutCombo.SelectedItem is KeyboardLayoutDescriptor layout)
             {
+                if (!_suppressLayoutSelection)
+                    _userManuallySelectedLayout = true;
                 NkroCanvas.SetLayout(layout);
                 NkroCanvas.SetDisplayMode(KeyboardMatrixDisplayMode.Nkro);
+                if (!_suppressLayoutSelection)
+                {
+                    var activeKb = KeyboardLayoutCatalog.SelectActiveKeyboard(App.Devices.LastSnapshot());
+                    var detected = activeKb != null ? KeyboardLayoutCatalog.ResolveDefaultLayout(activeKb) : null;
+                    UpdateActiveKeyboardStatusText(activeKb, detected);
+                }
             }
         };
 
         NkroCanvas.MultiSelectEnabled = false;
-        NkroCanvas.SetLayout(KeyboardLayoutCatalog.Ansi75);
-        NkroCanvas.SetDisplayMode(KeyboardMatrixDisplayMode.Nkro);
+        SyncActiveKeyboardLayout(force: true);
+
+        Loaded += (_, _) =>
+        {
+            if (!_devicesSubscribed)
+            {
+                App.Devices.DevicesUpdated += OnDevicesUpdated;
+                _devicesSubscribed = true;
+            }
+            SyncActiveKeyboardLayout(force: false);
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_devicesSubscribed)
+            {
+                App.Devices.DevicesUpdated -= OnDevicesUpdated;
+                _devicesSubscribed = false;
+            }
+        };
 
         ResetNkroBtn.Click += (_, _) =>
         {
@@ -94,7 +123,68 @@ public partial class ToolboxView : UserControl
         SetTabAccent(TabNkroStrafeBtn, tab == "nkro");
 
         if (tab == "nkro")
+        {
+            SyncActiveKeyboardLayout(force: false);
             Focus();
+        }
+    }
+
+    private void OnDevicesUpdated(IReadOnlyList<PeripheralDevice> devices)
+    {
+        Dispatcher.UIThread.Post(() => SyncActiveKeyboardLayout(devices, force: false));
+    }
+
+    private void SyncActiveKeyboardLayout(IReadOnlyList<PeripheralDevice>? snapshot = null, bool force = false)
+    {
+        var devices = snapshot ?? App.Devices.LastSnapshot();
+        var activeKb = KeyboardLayoutCatalog.SelectActiveKeyboard(devices);
+        KeyboardLayoutDescriptor detectedLayout;
+        if (activeKb != null &&
+            App.Settings.Current.PreferredKeyboardLayoutByDevice.TryGetValue(activeKb.Id, out string? savedLayoutId) &&
+            !string.IsNullOrWhiteSpace(savedLayoutId))
+        {
+            detectedLayout = KeyboardLayoutCatalog.GetById(savedLayoutId);
+        }
+        else
+        {
+            detectedLayout = activeKb != null
+                ? KeyboardLayoutCatalog.ResolveDefaultLayout(activeKb)
+                : KeyboardLayoutCatalog.Ansi75;
+        }
+
+        if (!string.Equals(_lastDetectedKeyboardId, activeKb?.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastDetectedKeyboardId = activeKb?.Id;
+            _userManuallySelectedLayout = false;
+        }
+
+        if (force || !_userManuallySelectedLayout)
+        {
+            _suppressLayoutSelection = true;
+            ToolboxLayoutCombo.SelectedItem = detectedLayout;
+            _suppressLayoutSelection = false;
+            NkroCanvas.SetLayout(detectedLayout);
+            NkroCanvas.SetDisplayMode(KeyboardMatrixDisplayMode.Nkro);
+        }
+
+        UpdateActiveKeyboardStatusText(activeKb, detectedLayout);
+    }
+
+    private void UpdateActiveKeyboardStatusText(PeripheralDevice? activeKb, KeyboardLayoutDescriptor? detectedLayout = null)
+    {
+        var activeLayout = NkroCanvas.Layout;
+        if (activeKb == null)
+        {
+            NkroActiveKeyboardText.Text = $"未检测到在用外接键盘，当前显示配列：{activeLayout.DisplayName}（可手动切换）";
+            return;
+        }
+
+        bool isMagnetic = KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(activeKb);
+        string kindLabel = isMagnetic ? "磁轴键盘" : "键盘";
+        string modeLabel = _userManuallySelectedLayout
+            ? $"手动切换为 {activeLayout.DisplayName}（设备默认 {detectedLayout?.DisplayName ?? activeLayout.DisplayName}）"
+            : $"已自动匹配 {activeLayout.DisplayName}";
+        NkroActiveKeyboardText.Text = $"当前在用{kindLabel}：{activeKb.Name} · {modeLabel}";
     }
 
     private static void SetTabAccent(Button btn, bool active)
@@ -208,7 +298,7 @@ public partial class ToolboxView : UserControl
     {
         if (!PanelNkroStrafe.IsVisible)
             return;
-        string? keyId = KeyboardStudioView.MapAvaloniaKeyToId(e.Key);
+        string? keyId = KeyboardStudioView.ResolveAvaloniaKeyToLayoutId(e.Key, NkroCanvas.Layout);
         if (keyId == null) return;
 
         if (_pressedKeys.Add(keyId))
@@ -225,7 +315,7 @@ public partial class ToolboxView : UserControl
     {
         if (!PanelNkroStrafe.IsVisible)
             return;
-        string? keyId = KeyboardStudioView.MapAvaloniaKeyToId(e.Key);
+        string? keyId = KeyboardStudioView.ResolveAvaloniaKeyToLayoutId(e.Key, NkroCanvas.Layout);
         if (keyId == null) return;
 
         if (_pressedKeys.Remove(keyId))

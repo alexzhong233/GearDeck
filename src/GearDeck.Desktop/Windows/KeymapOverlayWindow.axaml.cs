@@ -63,7 +63,7 @@ public partial class KeymapOverlayWindow : Window
             }
             string resolvedId = !string.IsNullOrWhiteSpace(deviceId)
                 ? deviceId
-                : App.LastDevices.FirstOrDefault(d => d.Kind == DeviceKind.Keyboard)?.Id ?? string.Empty;
+                : KeyboardLayoutCatalog.SelectActiveKeyboard(App.LastDevices)?.Id ?? string.Empty;
             _instance = new KeymapOverlayWindow(resolvedId);
             _instance.Show();
             _instance.Activate();
@@ -73,12 +73,13 @@ public partial class KeymapOverlayWindow : Window
     private void ApplyContent()
     {
         var dev = string.IsNullOrWhiteSpace(_deviceId)
-            ? App.LastDevices.FirstOrDefault(d => d.Kind == DeviceKind.Keyboard)
+            ? KeyboardLayoutCatalog.SelectActiveKeyboard(App.LastDevices)
             : App.LastDevices.FirstOrDefault(d => string.Equals(d.Id, _deviceId, StringComparison.OrdinalIgnoreCase));
 
+        string targetId = dev?.Id ?? _deviceId;
         var settings = App.Settings.Current;
-        string? layoutId = !string.IsNullOrWhiteSpace(_deviceId) &&
-            settings.PreferredKeyboardLayoutByDevice.TryGetValue(_deviceId, out string? savedLayout)
+        string? layoutId = !string.IsNullOrWhiteSpace(targetId) &&
+            settings.PreferredKeyboardLayoutByDevice.TryGetValue(targetId, out string? savedLayout)
                 ? savedLayout
                 : null;
 
@@ -86,27 +87,45 @@ public partial class KeymapOverlayWindow : Window
             ? KeyboardLayoutCatalog.GetById(layoutId)
             : KeyboardLayoutCatalog.ResolveDefaultLayout(dev);
 
-        MagneticRtProfile? profile = null;
-        if (!string.IsNullOrWhiteSpace(_deviceId) &&
-            settings.ActiveMagneticProfileByDevice.TryGetValue(_deviceId, out string? profId))
-        {
-            profile = settings.MagneticProfiles.FirstOrDefault(p => string.Equals(p.Id, profId, StringComparison.OrdinalIgnoreCase));
-        }
-        profile ??= settings.MagneticProfiles.FirstOrDefault(p =>
-            string.IsNullOrWhiteSpace(p.TargetDeviceId) ||
-            string.Equals(p.TargetDeviceId, _deviceId, StringComparison.OrdinalIgnoreCase));
-        profile ??= MagneticRtCompiler.BuildPresetProfile("fps_strafe", _deviceId, layout);
+        bool isMagnetic = KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(dev);
+        ToggleModeBtn.IsVisible = isMagnetic;
+        if (!isMagnetic)
+            _showKeymapMode = true;
 
+        MagneticRtProfile? profile = null;
+        if (isMagnetic)
+        {
+            if (!string.IsNullOrWhiteSpace(targetId) &&
+                settings.ActiveMagneticProfileByDevice.TryGetValue(targetId, out string? profId))
+            {
+                profile = settings.MagneticProfiles.FirstOrDefault(p => string.Equals(p.Id, profId, StringComparison.OrdinalIgnoreCase));
+            }
+            profile ??= settings.MagneticProfiles.FirstOrDefault(p =>
+                string.IsNullOrWhiteSpace(p.TargetDeviceId) ||
+                string.Equals(p.TargetDeviceId, targetId, StringComparison.OrdinalIgnoreCase));
+            profile ??= MagneticRtCompiler.BuildPresetProfile("fps_strafe", targetId, layout);
+        }
+
+        Views.LeobogHi98View.TryGetKeymapOverlaySnapshot(targetId, out var leobogSnap);
         OverlayCanvas.SetLayout(layout);
+        if (leobogSnap != null)
+            OverlayCanvas.SetKeymapOverlay(leobogSnap.Labels, leobogSnap.CustomizedKeyIds, dirtyBadge: "改键");
+        else
+            OverlayCanvas.SetKeymapOverlay(null);
         OverlayCanvas.SetMagneticProfile(profile);
         OverlayCanvas.SetDisplayMode(_showKeymapMode ? KeyboardMatrixDisplayMode.Keymap : KeyboardMatrixDisplayMode.Magnetic);
 
         string devLabel = dev?.Name ?? "默认键盘配列";
-        OverlayTitleText.Text = $"{devLabel} · {(_showKeymapMode ? "物理键位分布" : $"磁轴方案：{profile.Name}")}";
+        OverlayTitleText.Text = $"{devLabel} · {(_showKeymapMode ? "键位速查" : $"磁轴方案：{profile!.Name}")}";
+        OverlaySubtitleText.Text = isMagnetic && !_showKeymapMode
+            ? "展示当前磁轴成组 RT 分区与单键触发行程（拖动空白区可移动 · 按 Esc 关闭）"
+            : leobogSnap != null
+                ? $"展示当前层（{leobogSnap.LayerName}）实际生效键位与已自定义改键（拖动空白区可移动 · 按 Esc 关闭）"
+                : "展示当前键盘物理配列与键位分布（拖动空白区可移动 · 按 Esc 关闭）";
         ToggleModeBtn.Content = _showKeymapMode ? "切换磁轴 RT 视图" : "切换键位视图";
 
         OverlayLegendPanel.Children.Clear();
-        if (!_showKeymapMode)
+        if (!_showKeymapMode && profile != null)
         {
             AddLegendPill("全局默认", "#64748B", MagneticRtCompiler.FormatTuningShort(profile.GlobalDefault));
             foreach (var grp in profile.Groups)
@@ -117,6 +136,12 @@ public partial class KeymapOverlayWindow : Window
         else
         {
             AddLegendPill(layout.DisplayName, "#38BDF8", $"{layout.Keys.Count} 键");
+            if (leobogSnap != null)
+            {
+                AddLegendPill("当前映射层", "#A78BFA", leobogSnap.LayerName);
+                if (leobogSnap.CustomizedKeyIds.Count > 0)
+                    AddLegendPill("自定义改键", "#10B981", $"已改 {leobogSnap.CustomizedKeyIds.Count} 键");
+            }
         }
     }
 

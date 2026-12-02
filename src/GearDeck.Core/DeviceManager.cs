@@ -427,6 +427,23 @@ public sealed class DeviceManager : IDisposable
             }
         }
 
+        if (magCaps == null && KeyboardLayoutCatalog.IsMagneticSwitchKeyboard(knownDevice))
+        {
+            magCaps = new KeyboardMagneticCapabilities
+            {
+                SupportsMagneticSwitches = true,
+                SupportsPerKeyActuation = true,
+                SupportsPerKeyRapidTrigger = true,
+                SupportsGroupRt = true,
+                SupportsIndependentPressReleaseRt = true,
+                SupportsContinuousRt = true,
+                SupportsDeadzone = true,
+                SupportsSocd = true,
+                TechName = "Hall Effect / Rapid Trigger",
+                Notes = "已识别为磁轴键盘，可编排全球/成组/单键 RT 与 SOCD 方案并导出分享（暂未开放直写时可作本地预设与跨机备份）。",
+            };
+        }
+
         return new KeyboardStudioCapabilities
         {
             DeviceId = deviceId,
