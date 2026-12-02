@@ -105,6 +105,8 @@ public partial class App : Application
 
         _startedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Settings = new SettingsService();
+        Loc.Initialize(Settings.Current.Language);
+        Loc.InstallAvaloniaHooks();
         SystemMetricsEngine.HwInfoBridgeEnabled = Settings.Current.HwInfoBridgeEnabled;
         Diag.VerboseEnabled = Settings.Current.DebugModeEnabled;
         AtkModelCatalog.SeedPersistentReceiverModels(Settings.Current.KnownReceiverModels);
@@ -584,6 +586,18 @@ public partial class App : Application
         SystemMetricsEngine.HwInfoBridgeEnabled = enabled;
         Settings.Save();
         RefreshWidget();
+    }
+
+    public static void SetLanguage(string language)
+    {
+        string norm = Loc.NormalizeSetting(language);
+        Settings.Current.Language = norm;
+        Settings.Save();
+        Loc.SetLanguage(norm);
+        Tray?.RefreshLanguage();
+        RefreshWidget();
+        if (OperatingSystem.IsMacOS())
+            UiPost(() => Tray?.RefreshStatusBar());
     }
 
     public static void SetMonitorStates(bool collectionEnabled, bool showInBar)

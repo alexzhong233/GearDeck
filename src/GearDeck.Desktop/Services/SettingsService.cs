@@ -166,6 +166,8 @@ public sealed class AppSettings
     public bool MacStatusBarShowMetrics { get; set; }
 
     // ── 托盘常驻与开机自启 ─────────────────────────────────────────────────
+    public string Language { get; set; } = "auto";
+
     public bool CloseToTray { get; set; } = true;
 
     public bool LaunchMinimizedToTray { get; set; }

@@ -318,8 +318,8 @@ jobs:
             - 如需读取键盘/鼠标 HID 与监听前台应用，请在「系统设置 → 隐私与安全性」授予 **输入监控（Input Monitoring）** 与 **辅助功能（Accessibility）** 权限。
 
           ### 本版亮点
-          - **核心架构优化与代码可维护性重构**：新增统一双模注册表 `DeviceRegistry`（集中管理双模 PID 聚合，替代散落硬编码），将 `DeviceDetailView` 拆分为 5 个职责清晰的局部类文件，并在 `MainWindow` 关闭时自动释放静态位图缓存以降低长驻内存占用。
-          - **Teevolution RapidSync 8K 与多品牌硬件支持完善**：新增 RapidSync 8K 接收器屏幕时间同步（支持自动校正与手动一键校准）、Vancer 惊雷鲨 Gretxa 纯 2.4G 在线识别 / 参数写入 / 电量读取及官方白色外观图更新，并补全 Terra Pro 与 DualSense 接收器外观图标。
+          - **应用内多语言支持（简体中文 / English 实时切换）**：在「设置 → 窗口与托盘」新增「界面语言 / Language」选项（支持跟随系统、简体中文、English），无需重启即可即时刷新全部页面、提示弹窗、全局搜索、托盘菜单、macOS 状态栏与 Windows 任务栏挂件提示。
+          - **双语项目文档与主界面展示图**：新增英文版 `README_EN.md` 与中英文互跳链接，嵌入桌面主界面展示图（`docs/images/geardeck-overview.png`），并同步更新多品牌硬件矩阵、系统监控与跨平台说明。
           EOF
           ls -la dist/*
 

@@ -757,6 +757,96 @@ public class DesktopCompatibilityTests
         Assert.Equal("disable_all", restored!.MonitorUncheckAction);
     }
 
+    [Fact]
+    public void LocalizationService_Covers100PercentOfAllAxamlCjkStrings()
+    {
+        string prevSetting = Loc.SettingValue;
+        try
+        {
+            Loc.SetLanguage("en-US");
+            var desktopDir = FindDesktopFile();
+            var axamlFiles = Directory.GetFiles(desktopDir, "*.axaml", SearchOption.AllDirectories);
+            Assert.True(axamlFiles.Length >= 14);
+
+            var attrRegex = new System.Text.RegularExpressions.Regex(
+                "(?:Text|Content|OnContent|OffContent|Header|Watermark|ToolTip\\.Tip|Title|PlaceholderText)=\"([^\"]+)\"");
+            var tagRegex = new System.Text.RegularExpressions.Regex(
+                "<(?:TextBlock|ComboBoxItem|Button|CheckBox|ToggleSwitch|Run)[^>]*>([^<\\n]+)</");
+
+            var untranslated = new List<string>();
+            foreach (string file in axamlFiles)
+            {
+                string content = File.ReadAllText(file);
+                foreach (var rx in new[] { attrRegex, tagRegex })
+                {
+                    foreach (System.Text.RegularExpressions.Match m in rx.Matches(content))
+                    {
+                        string text = System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Trim();
+                        if (!Loc.ContainsCjk(text))
+                            continue;
+                        if (string.Equals(text, "简体中文", StringComparison.Ordinal))
+                            continue;
+
+                        string translated = Loc.Translate(text);
+                        if (string.IsNullOrWhiteSpace(translated) || Loc.ContainsCjk(translated))
+                            untranslated.Add($"{Path.GetFileName(file)}: {text} -> {translated}");
+                    }
+                }
+            }
+
+            Assert.True(untranslated.Count == 0, "Untranslated AXAML strings:\n" + string.Join("\n", untranslated));
+        }
+        finally
+        {
+            Loc.SetLanguage(prevSetting);
+        }
+    }
+
+    [Fact]
+    public void LocalizationService_TranslatesDynamicTemplatesAndRoundTripsSetting()
+    {
+        var def = new AppSettings();
+        Assert.Equal("auto", def.Language);
+        def.Language = "en-US";
+        string json = System.Text.Json.JsonSerializer.Serialize(def);
+        var restored = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json);
+        Assert.Equal("en-US", restored!.Language);
+
+        string prevSetting = Loc.SettingValue;
+        try
+        {
+            Loc.SetLanguage("en-US");
+            Assert.True(Loc.IsEnglish);
+
+            string[] samples =
+            [
+                "共检测到 13 台设备 · 最近更新 10:05:44",
+                "GearDeck v2.4.0 · 13 台设备",
+                "Angry Miao · 接收器已连接 · 休眠",
+                "HWiNFO 桥接：已连接 · NVIDIA RTX 4090",
+                "5 天 3 小时",
+                "68% (余 200 GB)",
+                "已自动保存 (10:20:00)",
+                "已启用：菜单栏显示「CPU / RAM」，点击顶部「菜单栏状态」可打开桌面悬浮窗。",
+            ];
+
+            foreach (string s in samples)
+            {
+                string t = Loc.Translate(s);
+                Assert.False(string.IsNullOrWhiteSpace(t));
+                Assert.False(Loc.ContainsCjk(t), $"Residual CJK in: {s} -> {t}");
+            }
+
+            Loc.SetLanguage("zh-CN");
+            Assert.False(Loc.IsEnglish);
+            Assert.Equal("设备总览", Loc.Translate("设备总览"));
+        }
+        finally
+        {
+            Loc.SetLanguage(prevSetting);
+        }
+    }
+
     private static string FindDesktopFile(params string[] relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

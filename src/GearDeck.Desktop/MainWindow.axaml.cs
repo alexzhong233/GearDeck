@@ -91,6 +91,7 @@ public partial class MainWindow : AppWindow
         TitleBarSearchBox.ItemsSource = BuildSearchCandidates();
 
         App.Devices.DevicesUpdated += OnDevicesUpdated;
+        Loc.LanguageChanged += OnLanguageChanged;
         ToastInfoBar.Closed += (_, _) => HideToastCore();
         _toastTimer.Tick += (_, _) =>
         {
@@ -101,6 +102,7 @@ public partial class MainWindow : AppWindow
         {
             _toastTimer.Stop();
             App.Devices.DevicesUpdated -= OnDevicesUpdated;
+            Loc.LanguageChanged -= OnLanguageChanged;
             if (Program.UseSoftwareRendering && Application.Current != null)
                 Application.Current.ActualThemeVariantChanged -= OnSoftwareThemeChanged;
             try { PageHost.Content = null; } catch { }
@@ -175,7 +177,7 @@ public partial class MainWindow : AppWindow
         _toastTimer.Stop();
 
         ToastInfoBar.Severity = severity;
-        ToastInfoBar.Message = message;
+        ToastInfoBar.Message = Loc.T(message);
         ToastInfoBar.IsOpen = true;
         ToastHost.RenderTransform = TransformOperations.Parse("translateX(28px)");
         ToastHost.Opacity = 0;
@@ -329,6 +331,8 @@ public partial class MainWindow : AppWindow
                 PageHost.Content = GetOrCreatePage(key, deviceId);
             if (PageHost.Content is DevicesView devices)
                 devices.SetKindFilter(KeyToKind(key));
+            if (Loc.IsEnglish && PageHost.Content is AvaloniaObject ao)
+                Loc.ApplyToTree(ao);
 
             _activeDeviceId = key == "device" ? deviceId : null;
             UpdateNavSelection(key, deviceId);
@@ -464,23 +468,35 @@ public partial class MainWindow : AppWindow
     {
         var items = new List<NavSearchTarget>
         {
-            new("设备总览", "页面", "page:devices"),
-            new("游戏与配置切换", "本机游戏库 / 全屏与退出策略", "page:games"),
-            new("跨游戏灵敏度换算", "16 款热门 FPS · FOV / DPI / 分辨率转换", "page:sensitivity"),
-            new("鼠标宏中心", "外置宏录制与多设备绑定", "page:macros"),
-            new(OperatingSystem.IsMacOS() ? "菜单栏状态" : "任务栏贴片",
-                OperatingSystem.IsMacOS() ? "菜单栏平铺 / 分组图标 / 监控摘要" : "贴片位置 / 样式 / 分组图标",
+            new(Loc.T("设备总览"), Loc.T("页面"), "page:devices"),
+            new(Loc.T("游戏与配置切换"), Loc.T("本机游戏库 / 全屏与退出策略"), "page:games"),
+            new(Loc.T("跨游戏灵敏度换算"), Loc.T("16 款热门 FPS · FOV / DPI / 分辨率转换"), "page:sensitivity"),
+            new(Loc.T("鼠标宏中心"), Loc.T("外置宏录制与多设备绑定"), "page:macros"),
+            new(Loc.T(OperatingSystem.IsMacOS() ? "菜单栏状态" : "任务栏贴片"),
+                Loc.T(OperatingSystem.IsMacOS() ? "菜单栏平铺 / 分组图标 / 监控摘要" : "贴片位置 / 样式 / 分组图标"),
                 "page:widget"),
-            new("系统监控", "CPU / GPU / 内存 / 网速监测", "page:monitor"),
-            new("设置", "版本更新 / 镜像 / 托盘 / 低电量阈值", "page:settings"),
+            new(Loc.T("系统监控"), Loc.T("CPU / GPU / 内存 / 网速监测"), "page:monitor"),
+            new(Loc.T("设置"), Loc.T("版本更新 / 镜像 / 托盘 / 低电量阈值"), "page:settings"),
         };
         if (App.Settings.Current.DebugModeEnabled)
-            items.Add(new NavSearchTarget("诊断 (Debug)", "HID 节点日志与原始探测", "page:diagnostics"));
+            items.Add(new NavSearchTarget(Loc.T("诊断 (Debug)"), Loc.T("HID 节点日志与原始探测"), "page:diagnostics"));
 
         foreach (var d in App.LastDevices)
             items.Add(new NavSearchTarget(d.Name, $"{d.Provider} · {d.Kind}", $"device:{d.Id}"));
         return items;
     }
+
+    private void OnLanguageChanged()
+        => App.UiPost(() =>
+        {
+            var currentPage = PageHost.Content;
+            foreach (var key in _pages.Where(kv => !ReferenceEquals(kv.Value, currentPage)).Select(kv => kv.Key).ToList())
+                _pages.Remove(key);
+
+            Loc.ApplyToTree(this);
+            RebuildDeviceMenus(App.LastDevices);
+            TitleBarSearchBox.ItemsSource = BuildSearchCandidates();
+        });
 
     private void OnSearchSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {

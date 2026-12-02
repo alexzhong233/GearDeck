@@ -108,6 +108,16 @@ public partial class SettingsView : UserControl
 
         StartupSwitch.IsCheckedChanged += (_, _) => ApplyStartupToggle();
 
+        LanguageCombo.SelectionChanged += (_, _) =>
+        {
+            if (_binding || LanguageCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string lang) return;
+            App.SetLanguage(lang);
+            RefreshMonitorUncheckActionUi();
+            StartupHintText.Text = Loc.T(StartupStateHint(App.Settings.Current.LaunchOnStartup, "", withDetail: false));
+            UpdateStatusText.Text = Loc.T($"当前版本 v{AppUpdateService.CurrentVersion}");
+            ShowAutoSavedHint();
+        };
+
         CloudManifestUrlBox.TextChanged += (_, _) => MarkUnsaved();
 
         MirrorChannelCombo.SelectionChanged += (_, _) =>
@@ -157,6 +167,7 @@ public partial class SettingsView : UserControl
         AutoYieldSwitch.IsChecked = App.Settings.Current.AutoYieldToVendorSoftware;
         DebugSwitch.IsChecked = App.Settings.Current.DebugModeEnabled;
         AutoCheckUpdateSwitch.IsChecked = App.Settings.Current.CheckUpdateOnStartup;
+        SelectLanguageCombo(App.Settings.Current.Language);
         PopulateMirrorChannels(App.Settings.Current.GitHubMirrorUrl ?? "");
         CloudManifestUrlBox.Text = App.Settings.Current.CustomCloudGalleryManifestUrl ?? "";
         _binding = false;
@@ -167,6 +178,21 @@ public partial class SettingsView : UserControl
         if (string.IsNullOrWhiteSpace(ImageSyncHintText.Text))
             ImageSyncHintText.Text = "未同步时默认使用内置设备图库规则";
         SavedHintText.Text = "";
+    }
+
+    private void SelectLanguageCombo(string? languageSetting)
+    {
+        string norm = Loc.NormalizeSetting(languageSetting);
+        for (int i = 0; i < LanguageCombo.Items.Count; i++)
+        {
+            if (LanguageCombo.Items[i] is ComboBoxItem ci &&
+                string.Equals(ci.Tag as string, norm, StringComparison.OrdinalIgnoreCase))
+            {
+                LanguageCombo.SelectedIndex = i;
+                return;
+            }
+        }
+        LanguageCombo.SelectedIndex = 0;
     }
 
     private void PopulateMirrorChannels(string currentUrl)

@@ -281,7 +281,7 @@ public sealed class MacStatusBarService : IDisposable
                 if (_monoFont != IntPtr.Zero)
                     objc_msgSend_ptr(btn, sel_registerName("setFont:"), _monoFont);
                 string title = MacStatusBarFormatter.BuildTitle(_lastDevices, settings, _lastMetrics, permDenied);
-                IntPtr nsTitle = CreateNsString(title);
+                IntPtr nsTitle = CreateNsString(Loc.T(title));
                 if (nsTitle != IntPtr.Zero)
                 {
                     try { objc_msgSend_ptr(btn, sel_registerName("setTitle:"), nsTitle); }
@@ -640,7 +640,7 @@ public sealed class MacStatusBarService : IDisposable
         int tag = nextTag++;
         _tagActions[tag] = action;
 
-        IntPtr nsTitle = CreateNsString(title);
+        IntPtr nsTitle = CreateNsString(Loc.T(title));
         IntPtr emptyKey = CreateNsString(string.Empty);
         IntPtr item = objc_msgSend(objc_getClass("NSMenuItem"), sel_registerName("alloc"));
         item = objc_msgSend_initMenuItem(item, sel_registerName("initWithTitle:action:keyEquivalent:"),

@@ -140,11 +140,11 @@ public static class WidgetProcess
                     var def = BatteryHistoryHelper.SelectGroupDisplayDevice(members, cfg.DefaultDeviceId);
                     string label = cfg.GroupId switch
                     {
-                        "builtin:mouse" => "鼠标",
-                        "builtin:keyboard" => "键盘",
-                        "builtin:headset" => "耳机",
-                        "builtin:controller" => "手柄",
-                        _ => settings.CustomGroups.FirstOrDefault(c => c.Id == cfg.GroupId)?.DisplayName ?? "组",
+                        "builtin:mouse" => Loc.T("鼠标"),
+                        "builtin:keyboard" => Loc.T("键盘"),
+                        "builtin:headset" => Loc.T("耳机"),
+                        "builtin:controller" => Loc.T("手柄"),
+                        _ => settings.CustomGroups.FirstOrDefault(c => c.Id == cfg.GroupId)?.DisplayName ?? Loc.T("组"),
                     };
                     string glyph = GroupIconCatalog.ResolveEffectiveGlyph(cfg, members);
                     string iconPath = GroupIconCatalog.ResolveValidIconPath(cfg) ?? "";
@@ -171,7 +171,7 @@ public static class WidgetProcess
                     }
 
                     string tip = label + "\n" + (members.Count == 0
-                        ? "（无设备）"
+                        ? Loc.T("（无设备）")
                         : string.Join("\n", members.Select(m =>
                         {
                             var mc = App.Settings.GetLastKnownBattery(m.Id);
@@ -181,13 +181,13 @@ public static class WidgetProcess
                             {
                                 string lt = mc.LeftEarPercent is { } lv ? $"{lv}%" : "--";
                                 string rt = mc.RightEarPercent is { } rv ? $"{rv}%" : "--";
-                                return $"{m.Name}: {(m.IsSleeping ? "休眠 · 上次 " : "上次 ")}L {lt} / R {rt}";
+                                return $"{m.Name}: {(m.IsSleeping ? Loc.T("休眠 · 上次 ") : Loc.T("上次 "))}L {lt} / R {rt}";
                             }
                             if (m.BatteryPercent is { } mp)
                                 return $"{m.Name}: {mp}%{(m.State == BatteryState.Charging ? " ⚡" : "")}";
                             if (mc?.BatteryPercent is { } histP)
-                                return $"{m.Name}: {(m.IsSleeping ? "休眠 · 上次电量" : "上次电量")} {histP}%";
-                            return $"{m.Name}: 未读到";
+                                return $"{m.Name}: {(m.IsSleeping ? Loc.T("休眠 · 上次电量") : Loc.T("上次电量"))} {histP}%";
+                            return $"{m.Name}: {Loc.T("未读到")}";
                         })));
 
                     groups.Add(new WidgetChipOut

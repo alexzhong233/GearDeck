@@ -38,6 +38,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\app.ico" />
     <AvaloniaResource Include="Assets\app.png" />
+    <EmbeddedResource Include="Assets\i18n\en-US.json" />
     <Content Include="Assets\app.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

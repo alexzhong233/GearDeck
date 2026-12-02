@@ -610,7 +610,7 @@ public partial class SensitivityView : UserControl
                 }
             });
         }
-        else if (item.Content is string label && label == "自定义分辨率")
+        else if (item.Content is string label && label is "自定义分辨率" or "Custom Resolution")
         {
             // 保留输入框当前数值，等待用户手动输入。
         }

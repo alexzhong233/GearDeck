@@ -221,8 +221,8 @@ public static class MacStatusBarFormatter
         var chip = BatteryHistoryHelper.BuildChipText(d, string.Empty, true, cached);
         string status = d.FormatDualEarSummary(compact: false)
             ?? (chip.UsedHistoricalFallback
-                ? $"{chip.Text} (上次)"
-                : (chip.Text == "--" ? (d.State == BatteryState.Charging ? "充电中 ⚡" : (d.IsSleeping ? "休眠" : "未读到")) : chip.Text));
+                ? $"{chip.Text} ({Loc.T("上次")})"
+                : (chip.Text == "--" ? (d.State == BatteryState.Charging ? Loc.T("充电中 ⚡") : (d.IsSleeping ? Loc.T("休眠") : Loc.T("未读到"))) : chip.Text));
         string icon = KindSymbol(d.Kind);
         string transport = string.IsNullOrWhiteSpace(d.Transport) ? "" : $" [{d.Transport}]";
         return $"{icon} {d.Name}{transport}  ·  {status}";
@@ -295,7 +295,7 @@ public static class MacStatusBarFormatter
             }
             else if (permissionDenied && !string.IsNullOrWhiteSpace(d.Note) && d.Note.Contains("输入监控"))
             {
-                valueText = "需授权";
+                valueText = Loc.T("需授权");
             }
             else
             {

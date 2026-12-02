@@ -132,6 +132,21 @@ public sealed class TrayHostService : IDisposable
         _macStatusBar?.Refresh();
     }
 
+    public void RefreshLanguage()
+    {
+        if (_disposed) return;
+        _macStatusBar?.Refresh();
+        if (_avaloniaTray != null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_disposed || _avaloniaTray == null) return;
+                _avaloniaTray.Menu = BuildAvaloniaTrayMenu();
+                _avaloniaTray.ToolTipText = Loc.T("GearDeck · 外设调节与游戏配置");
+            });
+        }
+    }
+
     public void SetMacDockVisible(bool visible)
     {
         if (_disposed) return;
@@ -192,16 +207,7 @@ public sealed class TrayHostService : IDisposable
 
     private void CreateAvaloniaTray()
     {
-        var menu = new NativeMenu();
-        AddAvaloniaMenuItem(menu, "打开主面板 (GearDeck)", _onOpenMain);
-        AddAvaloniaMenuItem(menu, "游戏与进程配置切换", _onOpenGames);
-        AddAvaloniaMenuItem(menu, "鼠标宏中心", _onOpenMacros);
-        AddAvaloniaMenuItem(menu, GetWidgetToggleLabel(), _onToggleWidget);
-        AddAvaloniaMenuItem(menu, "立即刷新外设状态", _onRefreshDevices);
-        menu.Items.Add(new NativeMenuItemSeparator());
-        AddAvaloniaMenuItem(menu, "彻底退出 GearDeck", _onExit);
-
-        var tray = new TrayIcon { Menu = menu, ToolTipText = "GearDeck · 外设调节与游戏配置" };
+        var tray = new TrayIcon { Menu = BuildAvaloniaTrayMenu(), ToolTipText = Loc.T("GearDeck · 外设调节与游戏配置") };
         try
         {
             string assetUri = OperatingSystem.IsWindows()
@@ -227,6 +233,19 @@ public sealed class TrayHostService : IDisposable
         _avaloniaTray = tray;
     }
 
+    private NativeMenu BuildAvaloniaTrayMenu()
+    {
+        var menu = new NativeMenu();
+        AddAvaloniaMenuItem(menu, Loc.T("打开主面板 (GearDeck)"), _onOpenMain);
+        AddAvaloniaMenuItem(menu, Loc.T("游戏与进程配置切换"), _onOpenGames);
+        AddAvaloniaMenuItem(menu, Loc.T("鼠标宏中心"), _onOpenMacros);
+        AddAvaloniaMenuItem(menu, GetWidgetToggleLabel(), _onToggleWidget);
+        AddAvaloniaMenuItem(menu, Loc.T("立即刷新外设状态"), _onRefreshDevices);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        AddAvaloniaMenuItem(menu, Loc.T("彻底退出 GearDeck"), _onExit);
+        return menu;
+    }
+
     private static void AddAvaloniaMenuItem(NativeMenu menu, string header, Action action)
     {
         var item = new NativeMenuItem { Header = header };
@@ -246,7 +265,7 @@ public sealed class TrayHostService : IDisposable
                 visible = b;
         }
         catch { }
-        return visible ? "隐藏任务栏贴片" : "显示任务栏贴片";
+        return Loc.T(visible ? "隐藏任务栏贴片" : "显示任务栏贴片");
     }
 
     private void RunMessageLoop()
@@ -442,13 +461,13 @@ public sealed class TrayHostService : IDisposable
         {
             const uint MF_STRING = 0x0000;
             const uint MF_SEPARATOR = 0x0800;
-            AppendMenuW(menu, MF_STRING, CmdOpenMain, "打开主面板 (GearDeck)");
-            AppendMenuW(menu, MF_STRING, CmdOpenGames, "游戏与进程配置切换");
-            AppendMenuW(menu, MF_STRING, CmdOpenMacros, "鼠标宏中心");
+            AppendMenuW(menu, MF_STRING, CmdOpenMain, Loc.T("打开主面板 (GearDeck)"));
+            AppendMenuW(menu, MF_STRING, CmdOpenGames, Loc.T("游戏与进程配置切换"));
+            AppendMenuW(menu, MF_STRING, CmdOpenMacros, Loc.T("鼠标宏中心"));
             AppendMenuW(menu, MF_STRING, CmdToggleWidget, GetWidgetToggleLabel());
-            AppendMenuW(menu, MF_STRING, CmdRefreshDevices, "立即刷新外设状态");
+            AppendMenuW(menu, MF_STRING, CmdRefreshDevices, Loc.T("立即刷新外设状态"));
             AppendMenuW(menu, MF_SEPARATOR, 0, null);
-            AppendMenuW(menu, MF_STRING, CmdExit, "彻底退出 GearDeck");
+            AppendMenuW(menu, MF_STRING, CmdExit, Loc.T("彻底退出 GearDeck"));
 
             GetCursorPos(out POINT pt);
             SetForegroundWindow(hwnd);
