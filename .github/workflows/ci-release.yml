@@ -48,21 +48,32 @@ jobs:
         id: ver
         shell: pwsh
         run: |
+          [xml]$props = Get-Content "Directory.Build.props"
+          $verNode = $props.SelectSingleNode("/Project/PropertyGroup/Version")
+          $propsVer = if ($verNode) { $verNode.InnerText.Trim() } else { "" }
+
           if ("${{ github.event.inputs.version }}".Trim() -ne "") {
             $v = "${{ github.event.inputs.version }}".Trim().TrimStart('v', 'V')
           } elseif ("${{ github.ref }}" -like "refs/tags/v*") {
             $v = "${{ github.ref_name }}".TrimStart('v', 'V')
+            if ($propsVer -and $propsVer -ne $v) {
+              Write-Host "::warning::Tag version ($v) differs from Directory.Build.props ($propsVer); injecting -p:Version=$v for this release build."
+            }
           } else {
-            [xml]$props = Get-Content "Directory.Build.props"
-            $v = $props.Project.PropertyGroup.Version.Trim()
+            $v = $propsVer
           }
+
+          if ($v -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
+            throw "Invalid SemVer version resolved: '$v'"
+          }
+
           $tag = "v$v"
           $isPre = ($v -match '-') -or ("${{ github.event.inputs.prerelease }}" -eq "true")
           $preFlag = if ($isPre) { "true" } else { "false" }
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "prerelease=$preFlag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Resolved Version: $v (tag=$tag, prerelease=$preFlag)"
+          Write-Host "Resolved Version: $v (tag=$tag, prerelease=$preFlag, props=$propsVer)"
 
       - name: Restore and run unit tests (Windows)
         run: |
@@ -245,10 +256,28 @@ jobs:
     needs: [ build-windows, build-macos ]
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist
+
+      - name: Extract release notes from CHANGELOG.md (with fallback)
+        id: notes
+        env:
+          TAG: ${{ needs.build-windows.outputs.tag }}
+        run: |
+          python3 scripts/extract-release-notes.py \
+            --tag "${TAG}" \
+            --changelog CHANGELOG.md \
+            --template .github/release-template.md \
+            --output release-notes.md \
+            --summary-output release-summary.txt \
+            --github-output "${GITHUB_OUTPUT}"
 
       - name: Merge macOS URLs & SHA256 into latest.json and prepare release metadata
         id: meta
@@ -263,6 +292,11 @@ jobs:
           tag = os.environ["TAG"]
           repo = os.environ["REPO"]
           is_pre = os.environ.get("IS_PRE", "false") == "true"
+
+          summary_notes = ""
+          if os.path.isfile("release-summary.txt"):
+              with open("release-summary.txt", "r", encoding="utf-8") as sf:
+                  summary_notes = sf.read().strip()
 
           latest_files = glob.glob("dist/**/latest.json", recursive=True)
           arm_files = sorted(glob.glob("dist/**/*-osx-arm64.dmg", recursive=True)) + sorted(glob.glob("dist/**/*-osx-arm64.zip", recursive=True))
@@ -288,6 +322,8 @@ jobs:
                   data["macX64AssetName"] = name
                   data["macX64Url"] = f"https://github.com/{repo}/releases/download/{tag}/{name}"
                   data["macX64Sha256"] = sha256_file(x64_files[0])
+              if summary_notes and not (data.get("notes") or "").strip():
+                  data["notes"] = summary_notes
               with open(lf, "w", encoding="utf-8") as f:
                   json.dump(data, f, indent=4, ensure_ascii=False)
 
@@ -295,32 +331,6 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"release_name={rel_title}\n")
           PYEOF
-
-      - name: Write release notes
-        env:
-          TAG: ${{ needs.build-windows.outputs.tag }}
-        run: |
-          cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## GearDeck ${{ needs.build-windows.outputs.tag }} · 跨平台外设控制与监控中心 (Windows + macOS)
-
-          > 基于 **Avalonia 11 + FluentAvaloniaUI** 完成双端原生体验升级，覆盖多品牌键鼠 HID 调校、LEOBOG Hi98C Pro 完整可视化驱动、灵敏度换算、游戏自动切配置、鼠标宏与系统监控。
-
-          ### 下载说明
-          - **Windows (x64 · 免安装运行库)**：
-            - `GearDeck-Setup-*-win-x64.exe`：一键安装版（可平滑覆盖升级旧版）
-            - `GearDeck-v*-win-x64.zip`：绿色免安装压缩包
-          - **macOS (Apple Silicon M 系列请选 `osx-arm64`，Intel 请选 `osx-x64`)**：
-            - `GearDeck-v*-osx-*.dmg` / `.zip`（内置完整 `GearDeck.app`）
-            - **macOS 首次打开提示“已损坏/无法验证开发者”时**（因开源个人包未经 Apple 公证），请先拖入 `/Applications` 后在终端执行：
-              ```bash
-              xattr -cr /Applications/GearDeck.app
-              ```
-            - 如需读取键盘/鼠标 HID 与监听前台应用，请在「系统设置 → 隐私与安全性」授予 **输入监控（Input Monitoring）** 与 **辅助功能（Accessibility）** 权限。
-
-          ### 本版亮点
-          - **应用内多语言支持（简体中文 / English 实时切换）**：在「设置 → 窗口与托盘」新增「界面语言 / Language」选项（支持跟随系统、简体中文、English），无需重启即可即时刷新全部页面、提示弹窗、全局搜索、托盘菜单、macOS 状态栏与 Windows 任务栏挂件提示。
-          - **双语项目文档与主界面展示图**：新增英文版 `README_EN.md` 与中英文互跳链接，嵌入桌面主界面展示图（`docs/images/geardeck-overview.png`），并同步更新多品牌硬件矩阵、系统监控与跨平台说明。
-          EOF
           ls -la dist/*
 
       - name: Publish GitHub Release on Tag
@@ -330,6 +340,7 @@ jobs:
           name: ${{ steps.meta.outputs.release_name }}
           prerelease: ${{ needs.build-windows.outputs.prerelease == 'true' }}
           body_path: release-notes.md
+          generate_release_notes: ${{ steps.notes.outputs.use_auto_notes == 'true' }}
           files: |
             dist/**/*.exe
             dist/**/*.dmg

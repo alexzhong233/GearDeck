@@ -57,7 +57,17 @@ When verifying Windows bundle footprint or packaging logic:
 
 ## 5. Release Pre-Push Gate
 
-Before committing and tagging a release:
-1. Bump `Directory.Build.props` (`Version`, `AssemblyVersion`, `FileVersion`, `InformationalVersion`).
-2. Confirm CI (`ci-release.yml`) restores any cross-project MSBuild target dependencies (`GearDeck.Tests.csproj` + `GearDeck.Widget.csproj`) before `--no-restore` test steps, and sets git identity inside any `git init` subdirectory step.
-3. Run `git diff` static check confirming zero hardcoded local paths, usernames, or banned dependencies (`UseWindowsForms`, `System.Drawing`).
+Do **not** edit `.github/workflows/ci-release.yml` just to write release notes for a normal release; CI reads `CHANGELOG.md` automatically via `scripts/extract-release-notes.py` (with git commit fallback if a section is omitted).
+
+1. Add user-facing release highlights under `## [Unreleased]` (or `## [vX.Y.Z] - YYYY-MM-DD`) in `CHANGELOG.md`.
+2. Dry-run the standardized release script:
+   ```bash
+   python3 scripts/release.py <X.Y.Z> --dry-run
+   ```
+   (On Windows/PowerShell, `py -3 scripts/release.py <X.Y.Z> --dry-run` works identically.)
+3. Confirm `Directory.Build.props` uses `<Version>` as the single source of truth, CI restores any cross-project MSBuild target dependencies (`GearDeck.Tests.csproj` + `GearDeck.Widget.csproj`) before `--no-restore` test steps, and sets git identity inside any `git init` subdirectory step.
+4. Confirm static security gate passes with zero hardcoded local paths, usernames, or banned dependencies (`UseWindowsForms`, `System.Drawing`).
+5. Cut commit & tag (optionally pass `--push` to push `main` and `vX.Y.Z` immediately):
+   ```bash
+   python3 scripts/release.py <X.Y.Z>
+   ```

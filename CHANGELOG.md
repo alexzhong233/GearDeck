@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to GearDeck are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [v2.5.0] - 2026-12-02
+
+- **应用内多语言支持（简体中文 / English 实时切换）**：在「设置 → 窗口与托盘」新增「界面语言 / Language」选项（支持跟随系统、简体中文、English），无需重启即可即时刷新全部页面、提示弹窗、全局搜索、托盘菜单、macOS 状态栏与 Windows 任务栏挂件提示。
+- **双语项目文档与主界面展示图**：新增英文版 `README_EN.md` 与中英文互跳链接，嵌入桌面主界面展示图（`docs/images/geardeck-overview.png`），并同步更新多品牌硬件矩阵、系统监控与跨平台说明。
+
+## [v2.4.0] - 2026-12-02
+
+- **核心架构优化与代码可维护性重构**：新增统一双模注册表 `DeviceRegistry`（集中管理双模 PID 聚合，替代散落硬编码），将 `DeviceDetailView` 拆分为 5 个职责清晰的局部类文件，并在 `MainWindow` 关闭时自动释放静态位图缓存以降低长驻内存占用。
+- **Teevolution RapidSync 8K 与多品牌硬件支持完善**：新增 RapidSync 8K 接收器屏幕时间同步（支持自动校正与手动一键校准）、Vancer 惊雷鲨 Gretxa 纯 2.4G 在线识别 / 参数写入 / 电量读取及官方白色外观图更新，并补全 Terra Pro 与 DualSense 接收器外观图标。
+
+## [v2.3.1] - 2026-12-01
+
+- **Darmoshark Air28（dms_v2）完整支持**：完善设备识别、HID 协议参数读写与外观资源适配。
+- **Windows 任务栏挂件稳定性修复**：优化任务栏挂件 Z-order 层级与全屏应用遮挡检测逻辑。
+
+## [v2.3.0] - 2026-11-28
+
+- **macOS 状态栏与原生系统指标**：新增 macOS 菜单栏 Retina 状态栏监控与原生 CPU/内存/网速等指标采集。
+- **Windows HWiNFO 桥接与多 GPU 兼容**：新增 HWiNFO 共享内存桥接、DXGI LUID 多显卡（集显 + 独显 / Intel / AMD）识别与 AMD CPU 兼容。
+- **系统监控精细化开关**：支持按单个监控项勾选开关，以及总开关禁用联动与样式统一。
+
+## [v2.2.0] - 2026-11-28
+
+- **开源硬件宏系统与新 HID 协议**：新增跨设备硬件宏录制/编辑/写入与多项新设备协议支持。
+- **UI 体验与内存优化**：打磨交互细节并优化长时间运行内存占用。
+
+## [v2.1.1] - 2026-11-28
+
+- **Windows 任务栏挂件体积瘦身**：采用纯 Win32 + SkiaSharp（PerMonitorV2）架构，将 `GearDeck.Widget` 从约 160 MB 精简至不足 1 MB 并实现 co-located 打包发布。
+
+## [v2.1.0] - 2026-11-28
+
+- **Sony INZONE Buds 适配与零盘耗日志**：新增 Sony INZONE Buds 电量/控制支持与游戏 `.exe` 图标提取；非调试模式下禁用周期性写盘日志。
+
+## [v2.0.1] - 2026-11-27
+
+- **macOS 驻留优化**：修复 `Cmd+Q` / 关闭行为，保持 GearDeck 在 macOS 菜单栏平稳驻留。
+
+## [v2.0.0] - 2026-11-27
+
+- **Avalonia 11 跨平台重构（Windows + macOS 正式版）**：全新 FluentAvaloniaUI 桌面主程序，覆盖多品牌键鼠 HID 调校、LEOBOG Hi98C Pro 完整可视化驱动、灵敏度换算、游戏自动切配置与系统监控。
