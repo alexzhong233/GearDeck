@@ -37,6 +37,7 @@ public sealed class GameProfileAutoService : IDisposable
     private readonly ConcurrentDictionary<string, string> _lastAppliedByDevice = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _lastOutcomeByDevice = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (int? OnboardSlot, bool? WasHostMode, MouseHardwarePreset? Preset, bool SwitchedViaOnboardSlot)> _preEntrySnapshots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string> _preEntryMagneticByDevice = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _lastAwakeMouseIds = new(StringComparer.OrdinalIgnoreCase);
     private delegate void WinEventDelegate(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
 
@@ -180,11 +181,13 @@ public sealed class GameProfileAutoService : IDisposable
     {
         rule.ProcessNames ??= [];
         rule.PerMouseTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        rule.PerKeyboardMagneticTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var res = new GameProfileResolution(
             ActiveSwitchReason.ProcessRule,
             $"rule:{rule.Id}",
             rule.Name,
-            rule.PerMouseTargets);
+            rule.PerMouseTargets,
+            rule.PerKeyboardMagneticTargets);
         return ApplyResolutionAsync(res, forceAll: true, IntPtr.Zero, 0, rule.ProcessNames.FirstOrDefault() ?? "", rule.ProcessNames);
     }
 
@@ -433,8 +436,10 @@ public sealed class GameProfileAutoService : IDisposable
             }
 
             var targets = resolution.PerMouseTargets ?? EmptyTargets;
-            bool hasDesktopRollbackWork = resolution.Reason == ActiveSwitchReason.DesktopDefault && _preEntrySnapshots.Count > 0;
-            if (resolution.Reason == ActiveSwitchReason.None || (targets.Count == 0 && !hasDesktopRollbackWork))
+            var magTargets = resolution.PerKeyboardMagneticTargets ?? EmptyTargets;
+            bool hasDesktopRollbackWork = resolution.Reason == ActiveSwitchReason.DesktopDefault &&
+                                          (_preEntrySnapshots.Count > 0 || _preEntryMagneticByDevice.Count > 0);
+            if (resolution.Reason == ActiveSwitchReason.None || (targets.Count == 0 && magTargets.Count == 0 && !hasDesktopRollbackWork))
             {
                 StatusChanged?.Invoke();
                 return;
@@ -627,6 +632,8 @@ public sealed class GameProfileAutoService : IDisposable
             if (resolution.Reason == ActiveSwitchReason.DesktopDefault && _preEntrySnapshots.Count == 0)
                 _rollbackRetryCount = 0;
 
+            await ApplyKeyboardMagneticTargetsAsync(resolution.Reason, magTargets, switchedNotifications);
+
             if (switchedNotifications.Count > 0)
                 NativeNotificationService.NotifyProfileSwitch(resolution.RuleLabel, switchedNotifications);
 
@@ -635,6 +642,68 @@ public sealed class GameProfileAutoService : IDisposable
         finally
         {
             _applyLock.Release();
+        }
+    }
+
+    private async Task ApplyKeyboardMagneticTargetsAsync(
+        ActiveSwitchReason reason,
+        IReadOnlyDictionary<string, string> magTargets,
+        List<(string DeviceName, string TargetLabel)> switchedNotifications)
+    {
+        var settings = App.Settings.Current;
+        var kbMap = (App.LastDevices ?? [])
+            .Where(d => d != null && !string.IsNullOrWhiteSpace(d.Id) && d.Kind == DeviceKind.Keyboard && d.Connected && !d.IsSleeping)
+            .GroupBy(d => d.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        if (reason == ActiveSwitchReason.DesktopDefault)
+        {
+            foreach (string kbId in _preEntryMagneticByDevice.Keys.ToList())
+            {
+                if (!_preEntryMagneticByDevice.TryRemove(kbId, out string? prevProfileId))
+                    continue;
+                if (!kbMap.TryGetValue(kbId, out var kb))
+                    continue;
+                var prevProfile = settings.MagneticProfiles.FirstOrDefault(p => string.Equals(p.Id, prevProfileId, StringComparison.OrdinalIgnoreCase));
+                if (prevProfile == null) continue;
+
+                var layout = settings.PreferredKeyboardLayoutByDevice.TryGetValue(kbId, out string? lid)
+                    ? KeyboardLayoutCatalog.GetById(lid)
+                    : KeyboardLayoutCatalog.ResolveDefaultLayout(kb);
+                var res = await App.Devices.ApplyMagneticRtProfileAsync(kbId, prevProfile, layout);
+                if (res.Success)
+                {
+                    settings.ActiveMagneticProfileByDevice[kbId] = prevProfile.Id;
+                    switchedNotifications.Add((kb.Name, $"磁轴恢复「{prevProfile.Name}」"));
+                }
+            }
+            return;
+        }
+
+        foreach (var (kbId, profileId) in magTargets)
+        {
+            if (string.IsNullOrWhiteSpace(profileId) || !kbMap.TryGetValue(kbId, out var kb))
+                continue;
+            var profile = settings.MagneticProfiles.FirstOrDefault(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+            if (profile == null) continue;
+
+            if (!_preEntryMagneticByDevice.ContainsKey(kbId)
+                && settings.ActiveMagneticProfileByDevice.TryGetValue(kbId, out string? existingId)
+                && !string.IsNullOrWhiteSpace(existingId))
+            {
+                _preEntryMagneticByDevice[kbId] = existingId;
+            }
+
+            var layout = settings.PreferredKeyboardLayoutByDevice.TryGetValue(kbId, out string? lid)
+                ? KeyboardLayoutCatalog.GetById(lid)
+                : KeyboardLayoutCatalog.ResolveDefaultLayout(kb);
+            var res = await App.Devices.ApplyMagneticRtProfileAsync(kbId, profile, layout);
+            if (res.Success)
+            {
+                settings.ActiveMagneticProfileByDevice[kbId] = profile.Id;
+                _lastOutcomeByDevice[kbId] = $"{DateTime.Now:HH:mm:ss} 磁轴切换 → 「{profile.Name}」";
+                switchedNotifications.Add((kb.Name, $"磁轴「{profile.Name}」"));
+            }
         }
     }
 

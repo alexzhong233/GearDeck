@@ -1,0 +1,289 @@
+<UserControl
+    x:Class="GearDeck.Desktop.Views.KeyboardStudioView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrl="using:GearDeck.Desktop.Controls"
+    x:CompileBindings="False">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.subtle">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.pill">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.tab">
+            <Setter Property="Padding" Value="15,7" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="20,14,20,18">
+        <!-- 顶部统一键盘工作台栏 -->
+        <Border Grid.Row="0" Classes="card" Padding="12,10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+                <Button x:Name="BackBtn" Grid.Column="0" Classes="pill" Content="‹ 设备总览" VerticalAlignment="Center" />
+
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="10,0,8,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock x:Name="DeviceTitleText" Text="通用键盘工作台" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <Border x:Name="MagneticBadge" CornerRadius="8" Padding="7,2" Background="#2038BDF8" IsVisible="False">
+                            <TextBlock x:Name="MagneticBadgeText" Text="磁轴 RT" FontSize="11" Foreground="#38BDF8" FontWeight="SemiBold" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="DeviceSubtitleText" Classes="subtle" Text="支持多配列键阵、磁轴单键/成组 RT、灯效调校与方案分享" />
+                </StackPanel>
+
+                <ComboBox x:Name="LayoutCombo" Grid.Column="2" MinWidth="180" Margin="0,0,8,0" VerticalAlignment="Center"
+                          ToolTip.Tip="切换用于显示与分组选取的物理键盘配列" />
+
+                <Button x:Name="OpenOverlayBtn" Grid.Column="3" Classes="pill" Content="速查浮层" Margin="0,0,8,0" VerticalAlignment="Center"
+                        ToolTip.Tip="打开半透明置顶键位与磁轴分组速查浮层" />
+
+                <Button x:Name="OpenClassicDetailBtn" Grid.Column="4" Classes="pill" Content="传统硬件页" Margin="0,0,8,0" VerticalAlignment="Center"
+                        ToolTip.Tip="切换到通用设备详情卡片视图" />
+
+                <Button x:Name="RefreshStudioBtn" Grid.Column="5" Classes="pill" Content="刷新硬件" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- 主功能页签 -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,10,0,8">
+            <Button x:Name="TabMagneticBtn" Classes="tab accent" Content="磁轴 RT 调校（单键/成组）" />
+            <Button x:Name="TabHardwareBtn" Classes="tab" Content="按键与硬件驱动" />
+            <Button x:Name="TabBackupBtn" Classes="tab" Content="方案备份与分享" />
+        </StackPanel>
+
+        <!-- 页签 1：磁轴单键/成组 RT 调校 -->
+        <ScrollViewer x:Name="PanelMagnetic" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <!-- 方案选择 + 一键玩家预设 -->
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                            <TextBlock Grid.Column="0" Text="当前磁轴方案：" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
+                            <ComboBox x:Name="ProfileSelectCombo" Grid.Column="1" HorizontalAlignment="Stretch" />
+                            <Button x:Name="NewProfileBtn" Grid.Column="2" Classes="pill" Content="新建方案" Margin="8,0,0,0" />
+                            <Button x:Name="SaveProfileBtn" Grid.Column="3" Classes="pill" Content="保存方案" Margin="8,0,0,0" />
+                            <Button x:Name="ApplyMagneticBtn" Grid.Column="4" Classes="pill accent" Content="写入键盘硬件" Margin="8,0,0,0" />
+                        </Grid>
+
+                        <TextBlock x:Name="MagneticCapDescText" Classes="subtle"
+                                   Text="三层覆盖优先级：全局默认 &lt; 成组 RT &lt; 单键覆写；支持左键框选或 Ctrl+点击多选按键加入分组。" />
+
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="玩家一键模板：" Classes="subtle" VerticalAlignment="Center" Margin="0,0,8,4" />
+                            <Button x:Name="PresetFpsBtn" Classes="pill" Content="CS2 / Valorant 急停" Margin="0,0,6,4" />
+                            <Button x:Name="PresetApexBtn" Classes="pill" Content="Apex 身法连跳" Margin="0,0,6,4" />
+                            <Button x:Name="PresetRhythmBtn" Classes="pill" Content="音游高频连打" Margin="0,0,6,4" />
+                            <Button x:Name="PresetOfficeBtn" Classes="pill" Content="日常办公防误触" Margin="0,0,6,4" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 交互键阵画布 + 快捷选区 -->
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="快捷选区：" Classes="subtle" VerticalAlignment="Center" Margin="0,0,6,4" />
+                                <Button x:Name="QuickWasdBtn" Classes="pill" Content="WASD" Margin="0,0,5,4" />
+                                <Button x:Name="QuickSkillsBtn" Classes="pill" Content="技能键 QERFC" Margin="0,0,5,4" />
+                                <Button x:Name="QuickNumbersBtn" Classes="pill" Content="数字行 1-0" Margin="0,0,5,4" />
+                                <Button x:Name="QuickModsBtn" Classes="pill" Content="修饰与空格" Margin="0,0,5,4" />
+                                <Button x:Name="QuickAllBtn" Classes="pill" Content="全选" Margin="0,0,5,4" />
+                                <Button x:Name="QuickClearBtn" Classes="pill" Content="取消选择" Margin="0,0,0,4" />
+                            </WrapPanel>
+                            <TextBlock x:Name="SelectionSummaryText" Grid.Column="1" Classes="subtle" VerticalAlignment="Center" Text="未选中按键" />
+                        </Grid>
+
+                        <ctrl:KeyboardMatrixCanvas x:Name="StudioCanvas" MaxHeight="250" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 三列调节区：成组 RT / 单键覆写 / 全局默认与 SOCD -->
+                <Grid ColumnDefinitions="*,*,*">
+                    <!-- 成组 RT 管理与调校 -->
+                    <Border Grid.Column="0" Classes="card" Margin="0,0,6,0">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <TextBlock Grid.Column="0" Text="成组 RT（Group RT）" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button x:Name="AddGroupBtn" Grid.Column="1" Classes="pill" Content="+ 新建组" Margin="6,0,0,0" />
+                                <Button x:Name="DeleteGroupBtn" Grid.Column="2" Classes="pill" Content="删除组" Margin="6,0,0,0" />
+                            </Grid>
+
+                            <ComboBox x:Name="GroupSelectCombo" HorizontalAlignment="Stretch" />
+
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox x:Name="GroupNameBox" Grid.Column="0" Watermark="分组名称（如 FPS 急停）" />
+                                <ComboBox x:Name="GroupColorCombo" Grid.Column="1" Width="105" Margin="6,0,0,0" />
+                            </Grid>
+
+                            <WrapPanel>
+                                <Button x:Name="AssignSelectedToGroupBtn" Classes="pill accent" Content="选中键加入该组" Margin="0,0,6,4" />
+                                <Button x:Name="RemoveSelectedFromGroupBtn" Classes="pill" Content="从分组移除" Margin="0,0,0,4" />
+                            </WrapPanel>
+
+                            <TextBlock x:Name="GroupKeysInfoText" Classes="subtle" Text="组成员：0 键" />
+
+                            <CheckBox x:Name="GroupRtEnableChk" Content="开启分组 Rapid Trigger (RT)" />
+                            <CheckBox x:Name="GroupContinuousChk" Content="开启连续 RT（回顶才重置）" />
+
+                            <TextBlock x:Name="GroupApText" FontSize="12" Text="触发行程 AP：0.3 mm" />
+                            <Slider x:Name="GroupApSlider" Maximum="4.0" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.3" />
+
+                            <TextBlock x:Name="GroupPressRtText" FontSize="12" Text="按下灵敏度：0.1 mm" />
+                            <Slider x:Name="GroupPressRtSlider" Maximum="2.5" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.1" />
+
+                            <TextBlock x:Name="GroupReleaseRtText" FontSize="12" Text="抬起复位灵敏度：0.1 mm" />
+                            <Slider x:Name="GroupReleaseRtSlider" Maximum="2.5" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.1" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 单键 RT 覆写 -->
+                    <Border Grid.Column="1" Classes="card" Margin="6,0,6,0">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Text="单键 RT（Per-Key 覆写）" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button x:Name="ClearPerKeyBtn" Grid.Column="1" Classes="pill" Content="清除单键覆写" />
+                            </Grid>
+
+                            <TextBlock x:Name="PerKeyTargetText" Classes="subtle" Text="请在上方画布点击或框选需要单独覆写的按键" />
+
+                            <CheckBox x:Name="PerKeyRtEnableChk" Content="开启单键 Rapid Trigger" />
+                            <CheckBox x:Name="PerKeyContinuousChk" Content="开启单键连续 RT" />
+
+                            <TextBlock x:Name="PerKeyApText" FontSize="12" Text="单键触发行程：0.4 mm" />
+                            <Slider x:Name="PerKeyApSlider" Maximum="4.0" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.4" />
+
+                            <TextBlock x:Name="PerKeyPressRtText" FontSize="12" Text="单键按下 RT：0.2 mm" />
+                            <Slider x:Name="PerKeyPressRtSlider" Maximum="2.5" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.2" />
+
+                            <TextBlock x:Name="PerKeyReleaseRtText" FontSize="12" Text="单键抬起 RT：0.2 mm" />
+                            <Slider x:Name="PerKeyReleaseRtSlider" Maximum="2.5" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.2" />
+
+                            <Button x:Name="ApplyPerKeyBtn" Classes="pill accent" Content="设为选中键独立参数" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 全局基线、死区与 SOCD -->
+                    <Border Grid.Column="2" Classes="card" Margin="6,0,0,0">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="全局基线 · 死区 · SOCD" FontSize="14" FontWeight="SemiBold" />
+
+                            <CheckBox x:Name="GlobalRtEnableChk" Content="未分组按键默认开启 RT" />
+                            <TextBlock x:Name="GlobalApText" FontSize="12" Text="全局默认触发：1.2 mm" />
+                            <Slider x:Name="GlobalApSlider" Maximum="4.0" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="1.2" />
+
+                            <TextBlock x:Name="GlobalPressRtText" FontSize="12" Text="全局默认按下 RT：0.4 mm" />
+                            <Slider x:Name="GlobalPressRtSlider" Maximum="2.5" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.4" />
+
+                            <TextBlock x:Name="GlobalReleaseRtText" FontSize="12" Text="全局默认抬起 RT：0.4 mm" />
+                            <Slider x:Name="GlobalReleaseRtSlider" Maximum="2.5" Minimum="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="0.4" />
+
+                            <TextBlock x:Name="DeadzoneTopText" FontSize="12" Text="顶部防抖死区：0.10 mm" />
+                            <Slider x:Name="DeadzoneTopSlider" Maximum="1.0" Minimum="0.05" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="0.1" />
+
+                            <TextBlock x:Name="DeadzoneBottomText" FontSize="12" Text="触底防断触死区：0.10 mm" />
+                            <Slider x:Name="DeadzoneBottomSlider" Maximum="1.0" Minimum="0.05" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="0.1" />
+
+                            <TextBlock Text="SOCD / SpeedTap 急停配对" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" />
+                            <CheckBox x:Name="SocdAdChk" Content="启用 A ↔ D 后按下优先 (Last Input)" />
+                            <CheckBox x:Name="SocdWsChk" Content="启用 W ↔ S 后按下优先 (Last Input)" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 实时急停效果小试练条 -->
+                <Border Classes="card">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="急停切换实时自测（在本页面直接按 A/D 或 W/S 试手感）" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock x:Name="StudioStrafeLiveText" Classes="subtle" Text="等待按键测试中… 点击空白区后敲击 A/D 即可实时评估重叠/空档毫秒。" />
+                        </StackPanel>
+                        <Button x:Name="ResetStudioStrafeBtn" Grid.Column="1" Classes="pill" Content="清空计数" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 页签 2：按键与硬件驱动（LEOBOG 完整嵌入或通用键盘硬件参数） -->
+        <Grid x:Name="PanelHardware" Grid.Row="2" IsVisible="False">
+            <ContentControl x:Name="LeobogHost" IsVisible="False" />
+
+            <ScrollViewer x:Name="GenericHardwareScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12" Margin="0,0,10,20">
+                    <Border Classes="card">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="物理键阵分布预览" FontSize="15" FontWeight="SemiBold" />
+                            <ctrl:KeyboardMatrixCanvas x:Name="KeymapPreviewCanvas" MaxHeight="230" />
+                            <TextBlock x:Name="HwStatusSummaryText" Classes="subtle" Text="正在读取键盘硬件参数…" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="硬件参数调节（回报率 / 背光 / 板载槽位 / 省电）" FontSize="15" FontWeight="SemiBold" />
+                            <Grid ColumnDefinitions="*,*">
+                                <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,7,0">
+                                    <TextBlock Text="板载配置槽位" FontSize="12" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="HwProfileSlotCombo" HorizontalAlignment="Stretch" />
+
+                                    <TextBlock Text="USB / 无线回报率" FontSize="12" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="HwPollingCombo" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="8" Margin="7,0,0,0">
+                                    <TextBlock Text="板载灯效模式" FontSize="12" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="HwLightModeCombo" HorizontalAlignment="Stretch" />
+
+                                    <TextBlock x:Name="HwBrightnessText" Text="背光亮度：100" FontSize="12" FontWeight="SemiBold" />
+                                    <Slider x:Name="HwBrightnessSlider" Maximum="100" Minimum="0" TickFrequency="1" Value="100" />
+                                </StackPanel>
+                            </Grid>
+
+                            <WrapPanel Margin="0,4,0,0">
+                                <Button x:Name="ApplyGenericHwBtn" Classes="pill accent" Content="写入以上硬件参数" Margin="0,0,8,4" />
+                                <Button x:Name="GoClassicMacroBtn" Classes="pill" Content="前往传统详情页配置板载宏" Margin="0,0,0,4" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- 页签 3：方案备份与分享码 -->
+        <ScrollViewer x:Name="PanelBackup" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="跨设备方案分享码（GD1:...）" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Classes="subtle" Text="一键生成包含全局基线、成组 RT、单键覆写与 SOCD 配对的短分享码，可跨设备导入或分享给好友。" />
+                        <WrapPanel>
+                            <Button x:Name="ExportShareCodeBtn" Classes="pill accent" Content="生成并复制当前方案分享码" Margin="0,0,8,4" />
+                            <Button x:Name="ImportShareCodeBtn" Classes="pill" Content="从下方输入框导入分享码" Margin="0,0,8,4" />
+                            <Button x:Name="ExportJsonFileBtn" Classes="pill" Content="导出 JSON 备份文件" Margin="0,0,8,4" />
+                            <Button x:Name="ImportJsonFileBtn" Classes="pill" Content="从 JSON 文件恢复方案" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <TextBox x:Name="ShareCodeBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
+                                 Watermark="粘贴 GD1:... 分享码或点击上方按钮自动生成..." FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

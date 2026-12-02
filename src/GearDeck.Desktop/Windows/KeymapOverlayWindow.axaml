@@ -1,0 +1,34 @@
+<Window
+    x:Class="GearDeck.Desktop.Windows.KeymapOverlayWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrl="using:GearDeck.Desktop.Controls"
+    x:CompileBindings="False"
+    Title="GearDeck 键位与磁轴 RT 速查浮层"
+    Width="840"
+    Height="380"
+    MinWidth="680"
+    MinHeight="300"
+    Topmost="True"
+    SystemDecorations="BorderOnly"
+    CanResize="True"
+    WindowStartupLocation="CenterScreen"
+    Background="#EB141821">
+
+    <Border BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="10" Padding="14">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+                <StackPanel Grid.Column="0" Spacing="2">
+                    <TextBlock x:Name="OverlayTitleText" Text="键位与磁轴 RT 速查浮层" FontSize="15" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                    <TextBlock x:Name="OverlaySubtitleText" Text="展示当前键盘物理配列、成组 RT 分区与单键触发行程（按 Esc 关闭）" FontSize="12" Foreground="#94A3B8" />
+                </StackPanel>
+                <Button x:Name="ToggleModeBtn" Grid.Column="1" Content="切换键位视图" Padding="10,5" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <Button x:Name="CloseOverlayBtn" Grid.Column="2" Content="关闭" Padding="10,5" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+            </Grid>
+
+            <ctrl:KeyboardMatrixCanvas x:Name="OverlayCanvas" Grid.Row="1" MaxHeight="260" />
+
+            <WrapPanel x:Name="OverlayLegendPanel" Grid.Row="2" Margin="0,10,0,0" />
+        </Grid>
+    </Border>
+</Window>

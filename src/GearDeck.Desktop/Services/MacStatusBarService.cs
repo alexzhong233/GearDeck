@@ -626,8 +626,20 @@ public sealed class MacStatusBarService : IDisposable
             checkedState: IsBarMonitorActive(settings));
 
         AddSeparator();
+        foreach (var sc in settings.Scenarios)
+        {
+            string scId = sc.Id;
+            AddMenuItem(
+                $"场景：{sc.Name}",
+                () => _ = App.Scenarios.ApplyScenarioAsync(scId),
+                ref nextTag,
+                checkedState: string.Equals(sc.Id, settings.ActiveScenarioId, StringComparison.OrdinalIgnoreCase));
+        }
+
+        AddSeparator();
         AddMenuItem("立即刷新外设状态", _onRefreshDevices, ref nextTag);
         AddMenuItem("打开 GearDeck 主界面", _onOpenMain, ref nextTag);
+        AddMenuItem("键位与磁轴 RT 速查浮层", () => GearDeck.Desktop.Windows.KeymapOverlayWindow.ShowFor(), ref nextTag);
         AddMenuItem("游戏与配置切换", _onOpenGames, ref nextTag);
         AddMenuItem("鼠标宏中心", _onOpenMacros, ref nextTag);
         AddMenuItem("菜单栏状态设置", _onOpenWidget, ref nextTag);

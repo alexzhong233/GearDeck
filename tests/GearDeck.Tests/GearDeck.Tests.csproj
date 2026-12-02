@@ -15,7 +15,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\src\GearDeck.Widget\WidgetLayoutRules.cs" Link="WidgetLayoutRules.cs" />
+    <Compile Include="..\..\src\Shared\SystemMetricsEngine.Models.cs" Link="SystemMetricsEngine.Models.cs" />
     <Compile Include="..\..\src\Shared\SystemMetricsEngine.cs" Link="SystemMetricsEngine.cs" />
+    <Compile Include="..\..\src\Shared\SystemMetricsEngine.Mac.cs" Link="SystemMetricsEngine.Mac.cs" />
+    <Compile Include="..\..\src\Shared\SystemMetricsEngine.Windows.cs" Link="SystemMetricsEngine.Windows.cs" />
     <Compile Include="..\..\src\Shared\HwInfoSharedMemoryReader.cs" Link="HwInfoSharedMemoryReader.cs" />
   </ItemGroup>
 </Project>

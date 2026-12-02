@@ -70,9 +70,14 @@ public partial class DevicesView : UserControl
 
     private void Apply(IReadOnlyList<PeripheralDevice> all)
     {
-        var devices = _kindFilter is { } kind
-            ? all.Where(d => d.Kind == kind).ToList()
-            : all.ToList();
+        var pinned = App.Settings.Current.PinnedDeviceIds;
+        var devices = (_kindFilter is { } kind
+            ? all.Where(d => d.Kind == kind)
+            : all)
+            .OrderByDescending(d => pinned.Contains(d.Id, StringComparer.OrdinalIgnoreCase))
+            .ThenBy(d => d.Kind)
+            .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         Panel host;
         if (_isCardMode)
@@ -101,6 +106,17 @@ public partial class DevicesView : UserControl
 
         DeviceHost.Children.Clear();
         DeviceHost.Children.Add(host);
+
+        var onlineIds = new HashSet<string>(all.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
+        var offlineList = App.Settings.Current.LastKnownDevices.Values
+            .Where(s => !onlineIds.Contains(s.Id) && (_kindFilter == null || s.Kind == _kindFilter.Value))
+            .OrderByDescending(s => s.LastSeenUtc)
+            .Take(8)
+            .ToList();
+        if (offlineList.Count > 0)
+        {
+            DeviceHost.Children.Add(BuildOfflineHistorySection(offlineList));
+        }
 
         if (ExternalConfiguratorGuard.IsBackgroundYieldActive(out string? yieldReason))
             StatusText.Text = $"共 {devices.Count} 台 · {yieldReason}（点击上方按钮可立即刷新收回控制）";
@@ -204,13 +220,7 @@ public partial class DevicesView : UserControl
             Margin = new Thickness(12, 0, 10, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
-        meta.Children.Add(new TextBlock
-        {
-            Text = d.Name,
-            FontSize = 15,
-            FontWeight = FontWeight.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+        meta.Children.Add(BuildTitleRowWithTag(d));
         meta.Children.Add(new TextBlock
         {
             Text = FormatDeviceStatus(d),
@@ -283,7 +293,7 @@ public partial class DevicesView : UserControl
             Margin = new Thickness(12, 0, 12, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
-        meta.Children.Add(new TextBlock { Text = d.Name, FontWeight = FontWeight.SemiBold });
+        meta.Children.Add(BuildTitleRowWithTag(d));
         meta.Children.Add(new TextBlock
         {
             Text = FormatDeviceStatus(d),
@@ -336,14 +346,167 @@ public partial class DevicesView : UserControl
             Spacing = 4,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
+        bool isPinned = App.Settings.Current.PinnedDeviceIds.Contains(d.Id, StringComparer.OrdinalIgnoreCase);
+        var starBtn = CreateUtilityIconButton(isPinned ? "\uE735" : "\uE734", isPinned ? "取消置顶排序" : "置顶该设备");
+        starBtn.Click += (_, _) => ToggleDevicePin(d);
+        var tagBtn = CreateUtilityIconButton("\uE8EC", "编辑设备标签");
+        tagBtn.Click += async (_, _) => await EditDeviceTagAsync(d);
         var imageBtn = CreateUtilityIconButton("\uE8B9", "更换设备图");
         imageBtn.Tag = d;
         imageBtn.Click += OnImageClick;
         var pinBtn = CreateUtilityIconButton("\uE718", OperatingSystem.IsMacOS() ? "固定到菜单栏" : "固定到任务栏");
         pinBtn.Click += (_, _) => PinToTaskbar(d);
+        pair.Children.Add(starBtn);
+        pair.Children.Add(tagBtn);
         pair.Children.Add(imageBtn);
         pair.Children.Add(pinBtn);
         return pair;
+    }
+
+    private Control BuildTitleRowWithTag(PeripheralDevice d)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        };
+        row.Children.Add(new TextBlock
+        {
+            Text = d.Name,
+            FontSize = 15,
+            FontWeight = FontWeight.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        if (App.Settings.Current.PinnedDeviceIds.Contains(d.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            row.Children.Add(new TextBlock
+            {
+                Text = "★",
+                FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24)),
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            });
+        }
+        if (App.Settings.Current.DeviceTags.TryGetValue(d.Id, out string? tag) && !string.IsNullOrWhiteSpace(tag))
+        {
+            row.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(6, 1),
+                Background = new SolidColorBrush(Color.FromArgb(35, 0x38, 0xBD, 0xF8)),
+                Child = new TextBlock
+                {
+                    Text = tag.Trim(),
+                    FontSize = 10.5,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)),
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                },
+            });
+        }
+        return row;
+    }
+
+    private void ToggleDevicePin(PeripheralDevice d)
+    {
+        var list = App.Settings.Current.PinnedDeviceIds;
+        int idx = list.FindIndex(x => string.Equals(x, d.Id, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0)
+            list.RemoveAt(idx);
+        else
+            list.Add(d.Id);
+        App.Settings.Save();
+        Apply(App.LastDevices);
+    }
+
+    private async System.Threading.Tasks.Task EditDeviceTagAsync(PeripheralDevice d)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+
+        App.Settings.Current.DeviceTags.TryGetValue(d.Id, out string? currentTag);
+        var box = new TextBox
+        {
+            Text = currentTag ?? "",
+            Watermark = "例如：主力 FPS / 办公便携（留空清除）",
+            MinWidth = 260,
+        };
+        var dialog = new FluentAvalonia.UI.Controls.ContentDialog
+        {
+            Title = $"设置设备标签 · {d.Name}",
+            Content = box,
+            PrimaryButtonText = "保存",
+            CloseButtonText = "取消",
+            DefaultButton = FluentAvalonia.UI.Controls.ContentDialogButton.Primary,
+        };
+        var result = await dialog.ShowAsync(owner);
+        if (result == FluentAvalonia.UI.Controls.ContentDialogResult.Primary)
+        {
+            string next = box.Text?.Trim() ?? "";
+            if (string.IsNullOrEmpty(next))
+                App.Settings.Current.DeviceTags.Remove(d.Id);
+            else
+                App.Settings.Current.DeviceTags[d.Id] = next;
+            App.Settings.Save();
+            Apply(App.LastDevices);
+        }
+    }
+
+    private Control BuildOfflineHistorySection(List<OfflineDeviceSnapshot> offlineList)
+    {
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 14, 0, 0) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"已记忆离线设备 ({offlineList.Count})",
+            FontSize = 14,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = ResolveBrush("TextFillColorSecondaryBrush"),
+        });
+
+        var wrap = new WrapPanel();
+        foreach (var snap in offlineList)
+        {
+            var hist = App.Settings.GetLastKnownBattery(snap.Id);
+            string batLabel = hist?.BatteryPercent is { } p ? $"上次 {p}%" : "离线";
+            wrap.Children.Add(new Border
+            {
+                Width = 270,
+                Margin = new Thickness(0, 0, 10, 10),
+                Padding = new Thickness(12, 10),
+                CornerRadius = new CornerRadius(8),
+                Opacity = 0.78,
+                Background = ResolveBrush("CardBackgroundFillColorDefaultBrush"),
+                BorderBrush = ResolveBrush("CardStrokeColorDefaultBrush"),
+                BorderThickness = new Thickness(1),
+                Child = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                    Children =
+                    {
+                        new StackPanel
+                        {
+                            Spacing = 2,
+                            Children =
+                            {
+                                new TextBlock { Text = snap.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+                                new TextBlock { Text = $"{snap.Provider} · 最近在线 {snap.LastSeenUtc.ToLocalTime():MM-dd HH:mm}", FontSize = 11, Foreground = ResolveBrush("TextFillColorSecondaryBrush") },
+                            },
+                        },
+                        new Border
+                        {
+                            [Grid.ColumnProperty] = 1,
+                            CornerRadius = new CornerRadius(6),
+                            Padding = new Thickness(7, 3),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Background = ResolveBrush("SubtleFillColorSecondaryBrush"),
+                            Child = new TextBlock { Text = batLabel, FontSize = 11.5 },
+                        },
+                    },
+                },
+            });
+        }
+        panel.Children.Add(wrap);
+        return panel;
     }
 
     private static Button CreateUtilityIconButton(string glyph, string tooltip)
@@ -501,13 +664,39 @@ public partial class DevicesView : UserControl
             }
             else
             {
-                content = new TextBlock
+                double? estHours = !d.IsSleeping
+                    ? BatteryHistoryHelper.EstimateRemainingHours(d.Id, chip.EffectivePercent, d.State == BatteryState.Charging)
+                    : null;
+                if (estHours is { } hrs)
                 {
-                    Text = chip.Text,
-                    FontSize = 12,
-                    FontWeight = FontWeight.SemiBold,
-                    Foreground = fg,
-                };
+                    var stack = new StackPanel { Spacing = 1 };
+                    stack.Children.Add(new TextBlock
+                    {
+                        Text = chip.Text,
+                        FontSize = 12,
+                        FontWeight = FontWeight.SemiBold,
+                        TextAlignment = TextAlignment.Right,
+                        Foreground = fg,
+                    });
+                    stack.Children.Add(new TextBlock
+                    {
+                        Text = $"约 {hrs:0.0}h",
+                        FontSize = 10.5,
+                        TextAlignment = TextAlignment.Right,
+                        Foreground = ResolveBrush("TextFillColorSecondaryBrush"),
+                    });
+                    content = stack;
+                }
+                else
+                {
+                    content = new TextBlock
+                    {
+                        Text = chip.Text,
+                        FontSize = 12,
+                        FontWeight = FontWeight.SemiBold,
+                        Foreground = fg,
+                    };
+                }
             }
         }
 

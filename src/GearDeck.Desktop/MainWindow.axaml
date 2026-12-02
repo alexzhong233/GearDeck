@@ -76,6 +76,9 @@
                 <ui:NavigationViewItem x:Name="MacrosNav" Content="鼠标宏中心" Tag="macros">
                     <ui:NavigationViewItem.IconSource><ui:FontIconSource Glyph="&#xE945;" FontFamily="{StaticResource AppIconFontFamily}" /></ui:NavigationViewItem.IconSource>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem x:Name="ToolboxNav" Content="外设测试箱" Tag="toolbox">
+                    <ui:NavigationViewItem.IconSource><ui:FontIconSource Glyph="&#xEC7A;" FontFamily="{StaticResource AppIconFontFamily}" /></ui:NavigationViewItem.IconSource>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="WidgetNav" Content="任务栏贴片" Tag="widget">
                     <ui:NavigationViewItem.IconSource><ui:FontIconSource Glyph="&#xE7F8;" FontFamily="{StaticResource AppIconFontFamily}" /></ui:NavigationViewItem.IconSource>
                 </ui:NavigationViewItem>

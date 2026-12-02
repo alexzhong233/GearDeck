@@ -265,6 +265,14 @@ public partial class MainWindow : AppWindow
         Navigate("device", deviceId);
     }
 
+    public void OpenClassicDeviceDetail(string deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId))
+            return;
+        try { Show(); Activate(); } catch { }
+        Navigate("device-classic", deviceId);
+    }
+
     public void OpenGamesPage()
     {
         ShowOrActivate();
@@ -323,10 +331,11 @@ public partial class MainWindow : AppWindow
         try
         {
             _suppressNavHandler = true;
-            bool sameActiveDevice = key == "device"
+            bool sameActiveDevice = key is "device" or "device-classic"
                 && !string.IsNullOrWhiteSpace(deviceId)
                 && string.Equals(_activeDeviceId, deviceId, StringComparison.OrdinalIgnoreCase)
-                && PageHost.Content is DeviceDetailView or LeobogHi98View;
+                && ((key == "device" && PageHost.Content is KeyboardStudioView or DeviceDetailView or LeobogHi98View)
+                    || (key == "device-classic" && PageHost.Content is DeviceDetailView));
             if (!sameActiveDevice)
                 PageHost.Content = GetOrCreatePage(key, deviceId);
             if (PageHost.Content is DevicesView devices)
@@ -334,8 +343,8 @@ public partial class MainWindow : AppWindow
             if (Loc.IsEnglish && PageHost.Content is AvaloniaObject ao)
                 Loc.ApplyToTree(ao);
 
-            _activeDeviceId = key == "device" ? deviceId : null;
-            UpdateNavSelection(key, deviceId);
+            _activeDeviceId = key is "device" or "device-classic" ? deviceId : null;
+            UpdateNavSelection(key == "device-classic" ? "device" : key, deviceId);
 
             if (addHistory)
             {
@@ -377,6 +386,7 @@ public partial class MainWindow : AppWindow
             "games" => GamesNav,
             "sensitivity" => SensitivityNav,
             "macros" => MacrosNav,
+            "toolbox" => ToolboxNav,
             "widget" => WidgetNav,
             "monitor" => MonitorNav,
             "diagnostics" => DiagnosticsNav,
@@ -437,10 +447,13 @@ public partial class MainWindow : AppWindow
 
     private UserControl GetOrCreatePage(string key, string? deviceId = null)
     {
+        if (key == "device-classic" && !string.IsNullOrWhiteSpace(deviceId))
+            return new DeviceDetailView(deviceId);
+
         if (key == "device" && !string.IsNullOrWhiteSpace(deviceId))
         {
-            if (deviceId.StartsWith("leobog:", StringComparison.OrdinalIgnoreCase))
-                return new LeobogHi98View(deviceId);
+            if (IsKeyboardTargetDevice(deviceId))
+                return new KeyboardStudioView(deviceId);
             return new DeviceDetailView(deviceId);
         }
 
@@ -454,6 +467,7 @@ public partial class MainWindow : AppWindow
             "games" => new GamesView(),
             "sensitivity" => new SensitivityView(),
             "macros" => new MacrosView(),
+            "toolbox" => new ToolboxView(),
             "widget" => new WidgetView(),
             "monitor" => new MonitorView(),
             "diagnostics" => new DiagnosticsView(),
@@ -472,6 +486,7 @@ public partial class MainWindow : AppWindow
             new(Loc.T("游戏与配置切换"), Loc.T("本机游戏库 / 全屏与退出策略"), "page:games"),
             new(Loc.T("跨游戏灵敏度换算"), Loc.T("16 款热门 FPS · FOV / DPI / 分辨率转换"), "page:sensitivity"),
             new(Loc.T("鼠标宏中心"), Loc.T("外置宏录制与多设备绑定"), "page:macros"),
+            new(Loc.T("外设性能测试工具箱"), Loc.T("回报率测试 / 微动双击检测 / NKRO 急停分析"), "page:toolbox"),
             new(Loc.T(OperatingSystem.IsMacOS() ? "菜单栏状态" : "任务栏贴片"),
                 Loc.T(OperatingSystem.IsMacOS() ? "菜单栏平铺 / 分组图标 / 监控摘要" : "贴片位置 / 样式 / 分组图标"),
                 "page:widget"),
@@ -558,7 +573,7 @@ public partial class MainWindow : AppWindow
                 ControllerNav.IsExpanded = devices.Any(d => d.Kind == DeviceKind.Controller);
             }
 
-            if (!string.IsNullOrWhiteSpace(_activeDeviceId) && PageHost.Content is DeviceDetailView or LeobogHi98View)
+            if (!string.IsNullOrWhiteSpace(_activeDeviceId) && PageHost.Content is DeviceDetailView or LeobogHi98View or KeyboardStudioView)
                 UpdateNavSelection("device", _activeDeviceId);
             MacAccessibilityGuard.PatchVisualSubtree(RootNavigation);
         }
@@ -566,6 +581,22 @@ public partial class MainWindow : AppWindow
         {
             _suppressNavHandler = prevSuppress;
         }
+    }
+
+    private static bool IsKeyboardTargetDevice(string deviceId)
+    {
+        var match = App.LastDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+        if (match != null)
+            return match.Kind == DeviceKind.Keyboard;
+
+        return deviceId.StartsWith("leobog:", StringComparison.OrdinalIgnoreCase)
+            || deviceId.EndsWith(":kb", StringComparison.OrdinalIgnoreCase)
+            || deviceId.StartsWith("via:", StringComparison.OrdinalIgnoreCase)
+            || deviceId.StartsWith("wooting:", StringComparison.OrdinalIgnoreCase)
+            || deviceId.StartsWith("keychron:", StringComparison.OrdinalIgnoreCase)
+            || deviceId.StartsWith("monsgeek:", StringComparison.OrdinalIgnoreCase)
+            || deviceId.StartsWith("drunkdeer:", StringComparison.OrdinalIgnoreCase)
+            || deviceId.StartsWith("nuphy:", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void Fill(NavigationViewItem parent, IEnumerable<PeripheralDevice> devices)

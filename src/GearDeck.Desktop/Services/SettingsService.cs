@@ -72,6 +72,26 @@ public sealed class SensitivityConverterPrefs
     public Dictionary<string, double> PerGameFovs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
+public sealed class ScenarioPreset
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int? PreferredMousePollingHz { get; set; }
+    public string? PreferredMagneticPresetKind { get; set; }
+    public bool ReduceLighting { get; set; }
+}
+
+public sealed class OfflineDeviceSnapshot
+{
+    public required string Id { get; set; }
+    public required string Name { get; set; }
+    public string Provider { get; set; } = "";
+    public DeviceKind Kind { get; set; }
+    public string? Transport { get; set; }
+    public DateTimeOffset LastSeenUtc { get; set; }
+}
+
 public sealed class AppSettings
 {
     public bool WidgetVisible { get; set; } = true;
@@ -205,6 +225,29 @@ public sealed class AppSettings
     public Dictionary<string, string> LocalButtonMacroBindings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public SensitivityConverterPrefs SensitivityPrefs { get; set; } = new();
+
+    // ── 通用键盘配列、磁轴 RT 方案、场景模式与低电自动节能 ───────────────────────
+    public List<MagneticRtProfile> MagneticProfiles { get; set; } = [];
+
+    public Dictionary<string, string> ActiveMagneticProfileByDevice { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Dictionary<string, string> PreferredKeyboardLayoutByDevice { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<ScenarioPreset> Scenarios { get; set; } = [];
+
+    public string ActiveScenarioId { get; set; } = "";
+
+    public bool LowBatteryPowerSaveEnabled { get; set; }
+
+    public int LowBatteryPowerSavePollingHz { get; set; } = 1000;
+
+    public bool LowBatteryDimLighting { get; set; } = true;
+
+    public Dictionary<string, string> DeviceTags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> PinnedDeviceIds { get; set; } = [];
+
+    public Dictionary<string, OfflineDeviceSnapshot> LastKnownDevices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public ExitRestoreMode GetExitRestoreMode()
     {
@@ -378,6 +421,46 @@ public sealed class SettingsService
         }
         Current.Presets ??= [];
         Current.GameRules ??= [];
+        Current.MagneticProfiles ??= [];
+        Current.ActiveMagneticProfileByDevice ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Current.PreferredKeyboardLayoutByDevice ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Current.Scenarios ??= [];
+        if (Current.Scenarios.Count == 0)
+        {
+            Current.Scenarios.AddRange(
+            [
+                new ScenarioPreset
+                {
+                    Id = "fps_esports",
+                    Name = "FPS 电竞模式",
+                    Description = "高回报率 + 磁轴极速急停组 RT",
+                    PreferredMousePollingHz = 4000,
+                    PreferredMagneticPresetKind = "fps_strafe",
+                    ReduceLighting = false,
+                },
+                new ScenarioPreset
+                {
+                    Id = "daily_office",
+                    Name = "日常办公模式",
+                    Description = "1000 Hz 均衡续航 + 防误触高触发行程",
+                    PreferredMousePollingHz = 1000,
+                    PreferredMagneticPresetKind = "office_safe",
+                    ReduceLighting = false,
+                },
+                new ScenarioPreset
+                {
+                    Id = "night_eco",
+                    Name = "省电夜航模式",
+                    Description = "500 Hz 低功耗轮询 + 降低背光亮度",
+                    PreferredMousePollingHz = 500,
+                    PreferredMagneticPresetKind = "office_safe",
+                    ReduceLighting = true,
+                },
+            ]);
+        }
+        Current.DeviceTags ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Current.PinnedDeviceIds ??= [];
+        Current.LastKnownDevices ??= new Dictionary<string, OfflineDeviceSnapshot>(StringComparer.OrdinalIgnoreCase);
         Current.FullscreenFallbackTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Current.DesktopDefaultTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Current.DeviceOnboardManifests ??= new Dictionary<string, CachedDeviceOnboardManifest>(StringComparer.OrdinalIgnoreCase);
@@ -399,6 +482,7 @@ public sealed class SettingsService
         {
             rule.ProcessNames ??= [];
             rule.PerMouseTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            rule.PerKeyboardMagneticTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         }
         foreach (var m in Current.DeviceOnboardManifests.Values)
             m.Slots ??= [];

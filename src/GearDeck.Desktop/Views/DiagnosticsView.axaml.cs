@@ -11,6 +11,8 @@ using Avalonia.Interactivity;
 using FluentAvalonia.UI.Controls;
 using GearDeck.Core;
 using GearDeck.Core.Hid;
+using GearDeck.Core.Services;
+using GearDeck.Desktop.Services;
 
 namespace GearDeck.Desktop.Views;
 
@@ -162,6 +164,43 @@ public partial class DiagnosticsView : UserControl
         {
             Diag.Log($"复制未知外设指纹失败: {ex.Message}");
             ActionHintText.Text = $"复制失败：{ex.Message}";
+        }
+        finally
+        {
+            _copying = false;
+        }
+    }
+
+    private async void OnExportSanitizedReportClick(object? sender, RoutedEventArgs e)
+    {
+        if (_copying) return;
+        _copying = true;
+        try
+        {
+            var unknown = UnknownHidScanner.Scan(App.LastDevices);
+            string markdown = PeripheralDiagnosticsExporter.BuildSanitizedMarkdown(
+                AppUpdateService.CurrentVersion,
+                App.LastDevices,
+                unknown,
+                Diag.Snapshot());
+
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard != null)
+            {
+                await clipboard.SetTextAsync(markdown);
+                string msg = $"已生成并复制脱敏硬件诊断报告（已隐藏本机路径与用户名，共 {App.LastDevices.Count} 台已知 / {unknown.Count} 台未知通道）。";
+                ActionHintText.Text = msg;
+                MainWindow.ShowToast(msg, InfoBarSeverity.Success);
+            }
+            else
+            {
+                ActionHintText.Text = "无法访问剪贴板。";
+            }
+        }
+        catch (Exception ex)
+        {
+            Diag.Log($"导出脱敏诊断报告失败: {ex.Message}");
+            ActionHintText.Text = $"导出失败：{ex.Message}";
         }
         finally
         {

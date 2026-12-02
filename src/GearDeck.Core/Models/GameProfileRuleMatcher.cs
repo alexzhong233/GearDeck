@@ -24,7 +24,8 @@ public sealed record GameProfileResolution(
     ActiveSwitchReason Reason,
     string RuleKey,
     string RuleLabel,
-    IReadOnlyDictionary<string, string> PerMouseTargets);
+    IReadOnlyDictionary<string, string> PerMouseTargets,
+    IReadOnlyDictionary<string, string>? PerKeyboardMagneticTargets = null);
 
 public sealed record ParsedMouseTarget(
     int? OnboardSlot,
@@ -75,7 +76,9 @@ public static class GameProfileRuleMatcher
         {
             foreach (var rule in rules)
             {
-                if (rule == null || !rule.Enabled || !HasAnyTarget(rule.PerMouseTargets)) continue;
+                bool hasKbMag = rule?.PerKeyboardMagneticTargets != null &&
+                                rule.PerKeyboardMagneticTargets.Values.Any(v => !string.IsNullOrWhiteSpace(v));
+                if (rule == null || !rule.Enabled || (!HasAnyTarget(rule.PerMouseTargets) && !hasKbMag)) continue;
                 if (!ProcessMatches(rule, ctx.ProcessName)) continue;
                 if (rule.RequireFullscreen && !ctx.IsExclusiveFullscreen) continue;
 
@@ -83,7 +86,8 @@ public static class GameProfileRuleMatcher
                     ActiveSwitchReason.ProcessRule,
                     $"rule:{rule.Id}",
                     rule.Name,
-                    rule.PerMouseTargets ?? new Dictionary<string, string>());
+                    rule.PerMouseTargets ?? new Dictionary<string, string>(),
+                    rule.PerKeyboardMagneticTargets);
             }
         }
 

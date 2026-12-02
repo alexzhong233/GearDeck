@@ -1,0 +1,183 @@
+<UserControl
+    x:Class="GearDeck.Desktop.Views.ToolboxView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrl="using:GearDeck.Desktop.Controls"
+    x:CompileBindings="False">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.subtle">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.pill">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.tab">
+            <Setter Property="Padding" Value="15,7" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24,18,24,20">
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="外设性能测试工具箱" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock Classes="subtle" Text="纯本地实时采样：支持鼠标真实回报率与抖动检测、微动双击排障、全键无冲 (NKRO) 与 FPS 磁轴急停分析。" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,12,0,10">
+            <Button x:Name="TabPollingBtn" Classes="tab accent" Content="回报率 &amp; 抖动测试" />
+            <Button x:Name="TabDoubleClickBtn" Classes="tab" Content="鼠标双击故障检测" />
+            <Button x:Name="TabNkroStrafeBtn" Classes="tab" Content="全键无冲 &amp; 急停分析" />
+        </StackPanel>
+
+        <!-- 页签 1：回报率与抖动 -->
+        <ScrollViewer x:Name="PanelPolling" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <Border Classes="card">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Text="在下方测试区内快速画圈移动鼠标" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Classes="subtle" Text="提示：Windows 建议启用高回报率无线接收器以观察 2K/4K/8K 采样密度；macOS 桌面合成器上限约 120-240 Hz。" />
+                            </StackPanel>
+                            <Button x:Name="ResetPollingBtn" Grid.Column="1" Classes="pill" Content="重置采样" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*,*,*,*">
+                            <Border Grid.Column="0" Background="#1538BDF8" CornerRadius="8" Padding="10" Margin="0,0,6,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="实时回报率" />
+                                    <TextBlock x:Name="PollingCurrentText" Text="0 Hz" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Background="#1510B981" CornerRadius="8" Padding="10" Margin="3,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="峰值回报率" />
+                                    <TextBlock x:Name="PollingPeakText" Text="0 Hz" FontSize="20" FontWeight="Bold" Foreground="#34D399" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Background="#15A78BFA" CornerRadius="8" Padding="10" Margin="3,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="平均回报率" />
+                                    <TextBlock x:Name="PollingAvgText" Text="0 Hz" FontSize="20" FontWeight="Bold" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="3" Background="#15FBBF24" CornerRadius="8" Padding="10" Margin="3,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="平均帧间隔" />
+                                    <TextBlock x:Name="PollingIntervalText" Text="0.00 ms" FontSize="20" FontWeight="Bold" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="4" Background="#15F472B6" CornerRadius="8" Padding="10" Margin="6,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="时间抖动 (Jitter)" />
+                                    <TextBlock x:Name="PollingJitterText" Text="0.00 ms" FontSize="20" FontWeight="Bold" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border x:Name="PollingTestPad" Height="190" CornerRadius="10"
+                                Background="#FF141821" BorderBrush="#3338BDF8" BorderThickness="1.5">
+                            <Grid>
+                                <Canvas x:Name="PollingChartCanvas" Height="190" ClipToBounds="True" />
+                                <TextBlock Text="在此区域内连续画圈以测量回报率与波动曲线"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="#64748B" FontSize="13" IsHitTestVisible="False" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 页签 2：鼠标双击检测 -->
+        <ScrollViewer x:Name="PanelDoubleClick" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <Border Classes="card">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Text="鼠标微动双击故障检测（默认阈值 &lt; 80 ms）" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Classes="subtle" Text="用正常单点击鼠标的节奏连续点击下方区域 30~50 次，若出现疑似双击计数说明微动可能已老化。" />
+                            </StackPanel>
+                            <Button x:Name="ResetDoubleClickBtn" Grid.Column="1" Classes="pill" Content="清空记录" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border x:Name="DoubleClickPad" Height="150" CornerRadius="10"
+                                Background="#FF141821" BorderBrush="#3334D399" BorderThickness="1.5">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                                <TextBlock Text="请用 左键 / 右键 / 中键 点击此处" FontSize="16" FontWeight="SemiBold" Foreground="#E2E8F0" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="DoubleClickLastHintText" Text="等待第一次点击…" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel x:Name="DoubleClickStatsPanel" Spacing="8" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 页签 3：全键无冲与磁轴急停 -->
+        <ScrollViewer x:Name="PanelNkroStrafe" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Text="全键无冲 (NKRO) 与 FPS 急停重叠分析" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Classes="subtle" Text="聚焦当前页面后敲击任意组合键检验 NKRO，并交替敲击 A↔D / W↔S 实时测量急停重叠 (Overlap) 与空档 (Gap)。" />
+                            </StackPanel>
+                            <ComboBox x:Name="ToolboxLayoutCombo" Grid.Column="1" MinWidth="170" Margin="8,0" VerticalAlignment="Center" />
+                            <Button x:Name="ResetNkroBtn" Grid.Column="2" Classes="pill" Content="重置统计" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*,*,*">
+                            <Border Grid.Column="0" Background="#1510B981" CornerRadius="8" Padding="10" Margin="0,0,6,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="最大同时触发键数" />
+                                    <TextBlock x:Name="NkroMaxText" Text="0 键" FontSize="18" FontWeight="Bold" Foreground="#34D399" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Background="#1538BDF8" CornerRadius="8" Padding="10" Margin="3,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="最近一次急停差值" />
+                                    <TextBlock x:Name="StrafeLatestText" Text="-- ms" FontSize="18" FontWeight="Bold" Foreground="#38BDF8" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Background="#15A78BFA" CornerRadius="8" Padding="10" Margin="3,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="平均切换偏差" />
+                                    <TextBlock x:Name="StrafeAvgText" Text="-- ms" FontSize="18" FontWeight="Bold" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="3" Background="#15FBBF24" CornerRadius="8" Padding="10" Margin="6,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Classes="subtle" Text="完美急停率 (≤15ms)" />
+                                    <TextBlock x:Name="StrafePerfectText" Text="-- %" FontSize="18" FontWeight="Bold" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <ctrl:KeyboardMatrixCanvas x:Name="NkroCanvas" MaxHeight="240" />
+
+                        <TextBlock x:Name="NkroPressedListText" Classes="subtle" Text="当前按下的键：无" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

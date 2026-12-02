@@ -19,7 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\SystemMetricsEngine.Models.cs" Link="Services\SystemMetricsEngine.Models.cs" />
     <Compile Include="..\Shared\SystemMetricsEngine.cs" Link="Services\SystemMetricsEngine.cs" />
+    <Compile Include="..\Shared\SystemMetricsEngine.Mac.cs" Link="Services\SystemMetricsEngine.Mac.cs" />
+    <Compile Include="..\Shared\SystemMetricsEngine.Windows.cs" Link="Services\SystemMetricsEngine.Windows.cs" />
     <Compile Include="..\Shared\HwInfoSharedMemoryReader.cs" Link="Services\HwInfoSharedMemoryReader.cs" />
   </ItemGroup>
 

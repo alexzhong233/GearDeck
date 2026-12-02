@@ -684,11 +684,16 @@ public partial class GamesView : UserControl
             {
                 targetsPanel.Children.Clear();
                 var devs = CollectTunableEntries(rule.PerMouseTargets);
-                if (devs.Count == 0)
+                var keyboards = (App.LastDevices ?? [])
+                    .Where(d => d.Kind == DeviceKind.Keyboard)
+                    .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (devs.Count == 0 && keyboards.Count == 0)
                 {
                     targetsPanel.Children.Add(new TextBlock
                     {
-                        Text = "当前未检测到鼠标或手柄设备；接入外设后可在此按设备分配专属配置。",
+                        Text = "当前未检测到鼠标、手柄或键盘设备；接入外设后可在此按设备分配专属配置。",
                         FontSize = 12,
                         TextWrapping = TextWrapping.Wrap,
                         Foreground = BrushRes("TextFillColorSecondaryBrush"),
@@ -712,6 +717,50 @@ public partial class GamesView : UserControl
                         },
                         onAfterSave: RefreshSubText,
                         stacked: true));
+                }
+
+                if (keyboards.Count > 0)
+                {
+                    rule.PerKeyboardMagneticTargets ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    var magProfiles = App.Settings.Current.MagneticProfiles;
+                    foreach (var kb in keyboards)
+                    {
+                        var combo = new ComboBox { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+                        var items = new List<ComboBoxItem> { new() { Content = "（不切换磁轴方案）", Tag = "" } };
+                        foreach (var prof in magProfiles)
+                            items.Add(new ComboBoxItem { Content = $"磁轴方案：{prof.Name}", Tag = prof.Id });
+                        combo.ItemsSource = items;
+
+                        rule.PerKeyboardMagneticTargets.TryGetValue(kb.Id, out string? curProfId);
+                        int selIdx = items.FindIndex(c => string.Equals(c.Tag as string, curProfId ?? "", StringComparison.OrdinalIgnoreCase));
+                        combo.SelectedIndex = selIdx >= 0 ? selIdx : 0;
+
+                        string kbId = kb.Id;
+                        combo.SelectionChanged += (_, _) =>
+                        {
+                            if (combo.SelectedItem is not ComboBoxItem chosen) return;
+                            EnsurePersisted();
+                            item.ProcessNames = rule.ProcessNames.ToList();
+                            string pidVal = chosen.Tag as string ?? "";
+                            if (string.IsNullOrEmpty(pidVal))
+                                rule.PerKeyboardMagneticTargets.Remove(kbId);
+                            else
+                                rule.PerKeyboardMagneticTargets[kbId] = pidVal;
+                            App.Settings.Save();
+                            App.GameAuto?.ClearAppliedCache();
+                            RefreshSubText();
+                        };
+
+                        targetsPanel.Children.Add(new StackPanel
+                        {
+                            Spacing = 4,
+                            Children =
+                            {
+                                new TextBlock { Text = $"{kb.Name}（键盘磁轴 RT）", FontSize = 12, FontWeight = FontWeight.SemiBold },
+                                combo,
+                            },
+                        });
+                    }
                 }
             }
             RebuildTargetRows();
@@ -779,9 +828,10 @@ public partial class GamesView : UserControl
             applyBtn.Click += async (_, _) =>
             {
                 if (_applying || App.GameAuto == null) return;
-                if (!rule.PerMouseTargets.Values.Any(v => !GameProfileRuleMatcher.ParseTarget(v).IsEmpty))
+                bool hasMag = rule.PerKeyboardMagneticTargets?.Values.Any(v => !string.IsNullOrWhiteSpace(v)) == true;
+                if (!rule.PerMouseTargets.Values.Any(v => !GameProfileRuleMatcher.ParseTarget(v).IsEmpty) && !hasMag)
                 {
-                    ShowStatus("请先至少为一台外设选择目标板载槽位或预设。", InfoBarSeverity.Warning);
+                    ShowStatus("请先至少为一台外设选择目标板载槽位、预设或磁轴方案。", InfoBarSeverity.Warning);
                     return;
                 }
                 _applying = true;
@@ -816,6 +866,7 @@ public partial class GamesView : UserControl
                 try
                 {
                     rule.PerMouseTargets.Clear();
+                    rule.PerKeyboardMagneticTargets?.Clear();
                     rule.RequireFullscreen = false;
                     rule.Enabled = false;
                     enableToggle.IsChecked = false;

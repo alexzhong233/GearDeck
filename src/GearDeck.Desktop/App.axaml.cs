@@ -46,6 +46,7 @@ public partial class App : Application
     public static TrayHostService? Tray { get; private set; }
     public static GameProfileAutoService? GameAuto { get; private set; }
     public static MacroExecutionService? MacroRunner { get; private set; }
+    public static ScenarioAndPowerService Scenarios { get; } = new();
     public static IReadOnlyList<PeripheralDevice> LastDevices { get; private set; } = [];
     public static bool IsExiting { get; private set; }
     public static event Action? WidgetPositionChanged;
@@ -529,6 +530,7 @@ public partial class App : Application
             Settings.Save();
 
         NativeNotificationService.CheckAndNotifyLowBattery(devices);
+        Scenarios.OnDevicesUpdated(devices);
         _ = DeviceImageService.EnsureAutoCloudImagesAsync(devices);
         UpdateTrayTooltip(devices);
         Tray?.UpdateDevices(devices);

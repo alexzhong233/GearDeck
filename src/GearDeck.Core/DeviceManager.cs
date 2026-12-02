@@ -389,6 +389,96 @@ public sealed class DeviceManager : IDisposable
         }
     }
 
+    public async Task<KeyboardStudioCapabilities> QueryKeyboardStudioCapabilitiesAsync(
+        string deviceId,
+        PeripheralDevice? knownDevice = null)
+    {
+        var baseCaps = await QueryCapabilitiesAsync(deviceId);
+        bool isLeobog = deviceId.StartsWith("leobog:", StringComparison.OrdinalIgnoreCase);
+        var layout = KeyboardLayoutCatalog.ResolveDefaultLayout(knownDevice);
+
+        KeyboardMagneticCapabilities? magCaps = null;
+        if (!_disposed)
+        {
+            string effectiveId = ResolveActiveDeviceId(deviceId);
+            var magProvider = _providers.OfType<IKeyboardMagneticProvider>().FirstOrDefault(p => p.CanHandleDevice(effectiveId))
+                ?? _providers.OfType<IKeyboardMagneticProvider>().FirstOrDefault(p => p.CanHandleDevice(deviceId));
+            if (magProvider != null)
+            {
+                bool acquired = false;
+                try
+                {
+                    await _hidLock.WaitAsync();
+                    acquired = true;
+                    if (!_disposed)
+                    {
+                        string targetId = magProvider.CanHandleDevice(effectiveId) ? effectiveId : deviceId;
+                        magCaps = await Task.Run(() => magProvider.QueryMagneticCapabilities(targetId));
+                    }
+                }
+                catch { }
+                finally
+                {
+                    if (acquired)
+                    {
+                        try { _hidLock.Release(); } catch (ObjectDisposedException) { }
+                    }
+                }
+            }
+        }
+
+        return new KeyboardStudioCapabilities
+        {
+            DeviceId = deviceId,
+            IsOnline = baseCaps.IsOnline || isLeobog,
+            IsLeobog = isLeobog,
+            RecommendedLayoutId = layout.LayoutId,
+            BaseCapabilities = baseCaps,
+            Magnetic = magCaps,
+        };
+    }
+
+    public async Task<DeviceTuningResult> ApplyMagneticRtProfileAsync(
+        string deviceId,
+        MagneticRtProfile profile,
+        KeyboardLayoutDescriptor layout)
+    {
+        if (_disposed)
+            return new DeviceTuningResult(false, "设备管理器已关闭。");
+
+        string effectiveId = ResolveActiveDeviceId(deviceId);
+        var magProvider = _providers.OfType<IKeyboardMagneticProvider>().FirstOrDefault(p => p.CanHandleDevice(effectiveId))
+            ?? _providers.OfType<IKeyboardMagneticProvider>().FirstOrDefault(p => p.CanHandleDevice(deviceId));
+        if (magProvider == null)
+            return new DeviceTuningResult(false, "当前键盘为标准机械/客制化轴体或暂未开放磁轴硬件协议，方案已保存为本地预设与训练参考。");
+
+        string targetId = magProvider.CanHandleDevice(effectiveId) ? effectiveId : deviceId;
+        bool acquired = false;
+        try
+        {
+            await _hidLock.WaitAsync();
+            acquired = true;
+            if (_disposed)
+                return new DeviceTuningResult(false, "设备管理器已关闭。");
+            var res = await Task.Run(() => magProvider.ApplyMagneticProfile(targetId, profile, layout));
+            if (res.Capabilities != null)
+                res.Capabilities.DeviceId = deviceId;
+            return res;
+        }
+        catch (Exception ex)
+        {
+            Diag.Log($"ApplyMagneticRtProfile 异常 {deviceId}: {ex.Message}");
+            return new DeviceTuningResult(false, $"写入磁轴配置失败: {ex.Message}");
+        }
+        finally
+        {
+            if (acquired)
+            {
+                try { _hidLock.Release(); } catch (ObjectDisposedException) { }
+            }
+        }
+    }
+
     public IReadOnlyList<PeripheralDevice> LastSnapshot()
     {
         lock (_gate)

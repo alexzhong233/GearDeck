@@ -43,6 +43,8 @@ public sealed class TrayHostService : IDisposable
     private const uint CmdToggleWidget = 1003;
     private const uint CmdRefreshDevices = 1004;
     private const uint CmdOpenMacros = 1005;
+    private const uint CmdShowOverlay = 1006;
+    private const uint CmdScenarioBase = 1100;
     private const uint CmdExit = 1009;
 
     private readonly Action _onOpenMain;
@@ -239,8 +241,24 @@ public sealed class TrayHostService : IDisposable
         AddAvaloniaMenuItem(menu, Loc.T("打开主面板 (GearDeck)"), _onOpenMain);
         AddAvaloniaMenuItem(menu, Loc.T("游戏与进程配置切换"), _onOpenGames);
         AddAvaloniaMenuItem(menu, Loc.T("鼠标宏中心"), _onOpenMacros);
+        AddAvaloniaMenuItem(menu, Loc.T("键位与磁轴 RT 速查浮层"), () => GearDeck.Desktop.Windows.KeymapOverlayWindow.ShowFor());
         AddAvaloniaMenuItem(menu, GetWidgetToggleLabel(), _onToggleWidget);
         AddAvaloniaMenuItem(menu, Loc.T("立即刷新外设状态"), _onRefreshDevices);
+
+        var scenarios = App.Settings?.Current.Scenarios;
+        if (scenarios is { Count: > 0 })
+        {
+            menu.Items.Add(new NativeMenuItemSeparator());
+            string activeId = App.Settings?.Current.ActiveScenarioId ?? "";
+            foreach (var sc in scenarios)
+            {
+                string scId = sc.Id;
+                bool active = string.Equals(scId, activeId, StringComparison.OrdinalIgnoreCase);
+                string title = active ? $"✓ {Loc.T(sc.Name)}" : Loc.T(sc.Name);
+                AddAvaloniaMenuItem(menu, title, () => _ = App.Scenarios.ApplyScenarioAsync(scId));
+            }
+        }
+
         menu.Items.Add(new NativeMenuItemSeparator());
         AddAvaloniaMenuItem(menu, Loc.T("彻底退出 GearDeck"), _onExit);
         return menu;
@@ -425,9 +443,22 @@ public sealed class TrayHostService : IDisposable
                 case CmdOpenMain: SafeInvoke(_onOpenMain); break;
                 case CmdOpenGames: SafeInvoke(_onOpenGames); break;
                 case CmdOpenMacros: SafeInvoke(_onOpenMacros); break;
+                case CmdShowOverlay: SafeInvoke(() => GearDeck.Desktop.Windows.KeymapOverlayWindow.ShowFor()); break;
                 case CmdToggleWidget: SafeInvoke(_onToggleWidget); break;
                 case CmdRefreshDevices: SafeInvoke(_onRefreshDevices); break;
                 case CmdExit: SafeInvoke(_onExit); break;
+                default:
+                    if (cmd >= CmdScenarioBase && cmd < CmdScenarioBase + 20)
+                    {
+                        int idx = (int)(cmd - CmdScenarioBase);
+                        var scenarios = App.Settings?.Current.Scenarios;
+                        if (scenarios != null && idx >= 0 && idx < scenarios.Count)
+                        {
+                            string scId = scenarios[idx].Id;
+                            SafeInvoke(() => _ = App.Scenarios.ApplyScenarioAsync(scId));
+                        }
+                    }
+                    break;
             }
             return IntPtr.Zero;
         }
@@ -464,8 +495,24 @@ public sealed class TrayHostService : IDisposable
             AppendMenuW(menu, MF_STRING, CmdOpenMain, Loc.T("打开主面板 (GearDeck)"));
             AppendMenuW(menu, MF_STRING, CmdOpenGames, Loc.T("游戏与进程配置切换"));
             AppendMenuW(menu, MF_STRING, CmdOpenMacros, Loc.T("鼠标宏中心"));
+            AppendMenuW(menu, MF_STRING, CmdShowOverlay, Loc.T("键位与磁轴 RT 速查浮层"));
             AppendMenuW(menu, MF_STRING, CmdToggleWidget, GetWidgetToggleLabel());
             AppendMenuW(menu, MF_STRING, CmdRefreshDevices, Loc.T("立即刷新外设状态"));
+
+            var scenarios = App.Settings?.Current.Scenarios;
+            if (scenarios is { Count: > 0 })
+            {
+                AppendMenuW(menu, MF_SEPARATOR, 0, null);
+                string activeId = App.Settings?.Current.ActiveScenarioId ?? "";
+                for (int i = 0; i < Math.Min(scenarios.Count, 10); i++)
+                {
+                    var sc = scenarios[i];
+                    bool active = string.Equals(sc.Id, activeId, StringComparison.OrdinalIgnoreCase);
+                    string label = active ? $"✓ {Loc.T(sc.Name)}" : Loc.T(sc.Name);
+                    AppendMenuW(menu, MF_STRING, CmdScenarioBase + (uint)i, label);
+                }
+            }
+
             AppendMenuW(menu, MF_SEPARATOR, 0, null);
             AppendMenuW(menu, MF_STRING, CmdExit, Loc.T("彻底退出 GearDeck"));
 

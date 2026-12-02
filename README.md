@@ -38,10 +38,11 @@
 
 ### 1. 多品牌外设原生参数与板载管理（23 个 Provider）
 - **鼠标深度调参**：多档 DPI / X·Y 独立灵敏度、125–8000 Hz 回报率、性能/竞技模式、MotionSync、直线修正、波纹控制、移动唤醒、LOD 与非对称抬起高度、角度校准、防抖延迟、休眠时间、板载配置槽位及物理按键重映射（含 Razer 严格 `tid=0x10` 与底面按键）。
-- **键盘 / 耳机 / 手柄 / 底座**：VIA/QMK/Vial 动态层与灯效/宏、磁轴触发行程与 Rapid Trigger（HITS、SSHS 2.0、ROG Falchion Ace 75 HE `0.1–3.5 mm` & SpeedTap）、ROG 11 种 Aura 灯效与 Delta II 低延迟/EQ、Sony INZONE Buds 三段电量与降噪/侧音控制、Audeze Maxwell / SteelSeries Nova、飞智八爪鱼 5（力反馈扳机/屏幕/摇杆）与 CD2 底座（162-LED 灯效）、Teevolution RapidSync 8K 屏幕时钟同步、LEOBOG Hi98C Pro（含 Mac → Win 一键键位映射）。
-- **统一双模注册表 & 设备图库**：通过 `DeviceRegistry` 自动归一化有线/2.4G 双模设备，优先从 `assets` 分支拉取预渲染设备高清图标并支持自定义图库扩展。
+- **通用键盘工作台与磁轴单键 / 成组 RT**：内置 6 套常用物理配列（60% / 65% / 75% / 80% / 98% / 100%）与支持框选的键阵画布，覆盖全局基线 / 成组 RT（Group RT）/ 单键覆写（Per-Key RT）三层调校与 SOCD（A↔D / W↔S）配对，兼容游戏规则自动切换、`GD1:` 跨设备分享码及半透明速查浮层，并无损整合 LEOBOG Hi98C Pro 完整控制台、VIA/QMK、ROG 磁轴安全协议与耳机/手柄/底座设备。
+- **统一双模注册表 & 设备体验增强**：通过 `DeviceRegistry` 自动归一化有线/2.4G 双模设备，支持设备置顶排序、自定义标签、已记忆离线设备卡、基于实测耗电速率的剩余续航估算、低电量自动降频节能与一键切换 FPS / 办公 / 夜航场景模式。
 
-### 2. 系统监控与任务栏 / 菜单栏常驻（13 项指标）
+### 2. 外设测试工具箱、系统监控与状态栏常驻（13 项指标）
+- **内置外设测试工具箱**：纯本地实时采样鼠标真实回报率（Hz）与时间抖动（ms）折线、微动双击故障排障（`< 80 ms` 判定），以及全键无冲（NKRO）+ FPS 急停重叠/空档分析。
 - **13 项实时指标**：`CPU` 占用 / 频率 / 温度（`CPU_TEMP`）、`RAM` 内存占比 / 已用物理内存、独立或集显 `GPU` 占用 / 温度 / 显存占用、`NET_DOWN` / `NET_UP` 64 位网速、磁盘活动 / 系统盘空间、开机时长。
 - **Windows 多卡隔离与可选 HWiNFO 桥接**：通过 DXGI 枚举硬件适配器并用 PDH **按 LUID 隔离统计**，解决集显 + 独显混杂与混合本切换问题；支持零 Ring-0 只读读取 **HWiNFO Shared Memory (`HWiNFO_SENS_SM2`)** 补充 AMD/Intel CPU 与显卡温度。
 - **macOS 原生 Retina 菜单栏**：支持分组图标平铺、双行堆叠监控（`@2x` Skia 渲染并在设置页 1:1 实时预览）、Mach `host_statistics64` 零子进程内存采样，以及 Apple Silicon `IOReport` / `IOHID` 免 `sudo` 温度与频率采集。

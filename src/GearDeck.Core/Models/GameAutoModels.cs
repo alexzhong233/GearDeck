@@ -115,4 +115,7 @@ public sealed class GameAutoRule
     /// - "preset:&lt;id&gt;" => 写入指定硬件参数预设
     /// </summary>
     public Dictionary<string, string> PerMouseTargets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>按键盘 DeviceId 映射磁轴 RT 方案 Id（MagneticRtProfile.Id）。</summary>
+    public Dictionary<string, string> PerKeyboardMagneticTargets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

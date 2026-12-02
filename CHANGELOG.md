@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- **通用键盘工作台与磁轴单键/成组 RT**：将 LEOBOG 键盘驱动抽象升级为通用 `KeyboardStudioView` + 可复用键阵画布 `KeyboardMatrixCanvas`（支持 60% / 65% / 75% / 80% / 98% / 100% 物理配列、左键拖拽框选与快捷选区），新增三层磁轴触发调校体系（全局基线 < 成组 RT < 单键覆写）、SOCD / SpeedTap 急停配对、4 套玩家预设、ROG 磁轴安全协议适配、游戏自动切换磁轴方案联动，以及无损保留 LEOBOG Hi98C Pro 完整控制台。
+- **外设性能测试工具箱与快捷体验升级**：新增「外设测试箱」页面（鼠标真实回报率与抖动曲线、微动双击排障、全键无冲 NKRO 与 FPS 急停重叠分析），新增托盘/菜单栏「一键场景模式切换（FPS 电竞 / 日常办公 / 省电夜航）」、置顶键位/RT 速查浮层、低电量自动节能降频、`GD1:` 配置分享码、设备置顶/自定义标签/离线记忆卡/实测续航估算，以及诊断页一键导出脱敏硬件适配报告。
+- **大型模块结构重构**：将 `GearDeck.Widget/Program.cs`（2,385 行）、`Shared/SystemMetricsEngine.cs`（1,605 行）与 `DeviceImageService.cs`（1,186 行）按职责无损拆分为聚焦模块与局部类文件，保持零警告全量编译与 260 项单测验证通过。
+
 ## [v2.5.0] - 2026-12-02
 
 - **应用内多语言支持（简体中文 / English 实时切换）**：在「设置 → 窗口与托盘」新增「界面语言 / Language」选项（支持跟随系统、简体中文、English），无需重启即可即时刷新全部页面、提示弹窗、全局搜索、托盘菜单、macOS 状态栏与 Windows 任务栏挂件提示。

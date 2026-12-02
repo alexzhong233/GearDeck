@@ -14,7 +14,7 @@ namespace GearDeck.Core.Providers;
 ///    （安全红线：绝不对 0x1C7D / 0x1B7E 发送未公开的磁轴 RT 写指令，防止固件锁死）
 /// 3. 鼠标（42 款直连 USB/2.4G + Omni col03）：DPI、回报率、消抖、LOD、Motion Sync、角度校准、板载配置、休眠与低电阈值。
 /// </summary>
-public sealed class RogProvider : ITunablePeripheralProvider
+public sealed class RogProvider : ITunablePeripheralProvider, IKeyboardMagneticProvider
 {
     public const string ProviderName = "ROG";
     public string Name => ProviderName;
@@ -170,6 +170,69 @@ public sealed class RogProvider : ITunablePeripheralProvider
         if (kindTag == "kb")
             return ApplyKeyboardSettings(deviceId, pid, update);
         return ApplyMouseSettings(deviceId, pid, update);
+    }
+
+    public KeyboardMagneticCapabilities? QueryMagneticCapabilities(string deviceId)
+    {
+        if (!TryParseDeviceId(deviceId, out ushort pid, out string kindTag)
+            || kindTag != "kb"
+            || !MagneticAxisKeyboardPids.Contains(pid))
+            return null;
+
+        return new KeyboardMagneticCapabilities
+        {
+            SupportsMagneticSwitches = true,
+            SupportsPerKeyActuation = false,
+            SupportsPerKeyRapidTrigger = false,
+            SupportsGroupRt = true,
+            SupportsIndependentPressReleaseRt = false,
+            SupportsContinuousRt = false,
+            SupportsDeadzone = false,
+            SupportsSocd = true,
+            SupportsLiveTravelTelemetry = false,
+            MinActuationMm = 0.1,
+            MaxActuationMm = 3.5,
+            StepMm = 0.1,
+            MinRtMm = 0.1,
+            MaxRtMm = 2.5,
+            TechName = "ROG 磁轴 AP / RT + SpeedTap (SOCD)",
+            Notes = "ROG 固件安全协议支持写入全局触发行程、全局 RT 灵敏度（保留键盘已选 RT 键位列表）与 SpeedTap (A↔D)。分组与单键配置将安全保存于 GearDeck 方案库并在下发时智能聚合。",
+        };
+    }
+
+    public DeviceTuningResult ApplyMagneticProfile(
+        string deviceId,
+        MagneticRtProfile profile,
+        KeyboardLayoutDescriptor layout)
+    {
+        if (!TryParseDeviceId(deviceId, out ushort pid, out string kindTag)
+            || kindTag != "kb"
+            || !MagneticAxisKeyboardPids.Contains(pid))
+        {
+            return new DeviceTuningResult(false, "当前 ROG 设备不支持磁轴 RT 协议写入。");
+        }
+
+        // 优先取激活 RT 的首个分组或单键覆写作为硬件目标值，未启用组 RT 时回退全局默认值
+        var activeTuning = profile.Groups.FirstOrDefault(g => g.Tuning.RapidTriggerEnabled)?.Tuning
+            ?? profile.PerKeyOverrides.Values.FirstOrDefault(v => v.RapidTriggerEnabled)
+            ?? profile.GlobalDefault;
+
+        int actTenths = Math.Clamp((int)Math.Round(activeTuning.ActuationMm * 10.0), 1, 35);
+        int rtTenths = Math.Clamp((int)Math.Round(activeTuning.PressSensitivityMm * 10.0), 1, 25);
+        bool rtEnabled = activeTuning.RapidTriggerEnabled
+            || profile.Groups.Any(g => g.Tuning.RapidTriggerEnabled)
+            || profile.PerKeyOverrides.Values.Any(v => v.RapidTriggerEnabled);
+
+        var cfg = new AnalogButtonConfig(0, actTenths, rtEnabled, rtTenths, false, 0);
+        int? speedTap = profile.SocdPairs.Count > 0
+            ? (profile.SocdPairs.Any(p => p.Mode != SocdMode.Off) ? 1 : 0)
+            : null;
+
+        return ApplyKeyboardSettings(deviceId, pid, new DeviceTuningUpdate
+        {
+            AnalogSwitches = new AnalogSwitchUpdate(false, cfg, cfg),
+            PerformanceMode = speedTap,
+        });
     }
 
     // ── Enumeration ──────────────────────────────────────────────────────────────

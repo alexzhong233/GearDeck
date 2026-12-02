@@ -26,11 +26,69 @@ public static class BatteryHistoryHelper
 {
     public const int DefaultLowBatteryThreshold = 20;
 
+    private static readonly object RateLock = new();
+    private static readonly Dictionary<string, (int Percent, DateTime Utc)> DrainAnchorByDevice =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, double> DrainRatePctPerHour =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 基于内存中真实观测到的电量自然下降速率，估算剩余可用小时数；
+    /// 从未观测到真实下降速率或正在充电时返回 null，绝不凭空编造。
+    /// </summary>
+    public static double? EstimateRemainingHours(string deviceId, int? currentPercent, bool isCharging)
+    {
+        if (isCharging || string.IsNullOrWhiteSpace(deviceId) || currentPercent is not (>= 1 and <= 100))
+            return null;
+
+        lock (RateLock)
+        {
+            if (!DrainRatePctPerHour.TryGetValue(deviceId, out double rate) || rate <= 0.05)
+                return null;
+            return Math.Round(Math.Clamp(currentPercent.Value / rate, 0.2, 480.0), 1);
+        }
+    }
+
+    internal static void RecordObservedRateSample(string deviceId, int percent, bool isCharging, DateTime utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId) || percent is < 0 or > 100)
+            return;
+
+        lock (RateLock)
+        {
+            if (isCharging)
+            {
+                DrainAnchorByDevice.Remove(deviceId);
+                return;
+            }
+            if (!DrainAnchorByDevice.TryGetValue(deviceId, out var anchor))
+            {
+                DrainAnchorByDevice[deviceId] = (percent, utcNow);
+                return;
+            }
+            int drop = anchor.Percent - percent;
+            double hours = (utcNow - anchor.Utc).TotalHours;
+            if (drop >= 2 && hours >= 0.08)
+            {
+                double measuredRate = Math.Clamp(drop / hours, 0.2, 40.0);
+                DrainRatePctPerHour[deviceId] = DrainRatePctPerHour.TryGetValue(deviceId, out double prev)
+                    ? prev * 0.6 + measuredRate * 0.4
+                    : measuredRate;
+                DrainAnchorByDevice[deviceId] = (percent, utcNow);
+            }
+            else if (percent > anchor.Percent + 3)
+            {
+                DrainAnchorByDevice[deviceId] = (percent, utcNow);
+            }
+        }
+    }
+
     public static bool RecordObservedDevices(
         IDictionary<string, CachedBatteryRecord> cache,
         IEnumerable<PeripheralDevice> devices)
     {
         bool changed = false;
+        DateTime now = DateTime.UtcNow;
         foreach (var d in devices)
         {
             if (string.IsNullOrWhiteSpace(d.Id)) continue;
@@ -39,6 +97,10 @@ public static class BatteryHistoryHelper
             int? left = d.LeftEarPercent is >= 0 and <= 100 ? d.LeftEarPercent : null;
             int? right = d.RightEarPercent is >= 0 and <= 100 ? d.RightEarPercent : null;
             int? box = d.CaseBatteryPercent is >= 0 and <= 100 ? d.CaseBatteryPercent : null;
+
+            int? sampleForRate = bat ?? (left.HasValue && right.HasValue ? Math.Min(left.Value, right.Value) : (left ?? right));
+            if (sampleForRate.HasValue)
+                RecordObservedRateSample(d.Id, sampleForRate.Value, d.State == BatteryState.Charging, now);
 
             if (bat == null && left == null && right == null && box == null)
                 continue;

@@ -16,7 +16,10 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\SystemMetricsEngine.Models.cs" Link="SystemMetricsEngine.Models.cs" />
     <Compile Include="..\Shared\SystemMetricsEngine.cs" Link="SystemMetricsEngine.cs" />
+    <Compile Include="..\Shared\SystemMetricsEngine.Mac.cs" Link="SystemMetricsEngine.Mac.cs" />
+    <Compile Include="..\Shared\SystemMetricsEngine.Windows.cs" Link="SystemMetricsEngine.Windows.cs" />
     <Compile Include="..\Shared\HwInfoSharedMemoryReader.cs" Link="HwInfoSharedMemoryReader.cs" />
   </ItemGroup>
   <ItemGroup>
