@@ -105,4 +105,52 @@ public class WidgetLayoutTests
             processName: processName);
         Assert.Equal(expected, actual);
     }
+
+    [Fact]
+    public void DoesTaskbarReserveSpace_DistinguishesVisibleVsAutoHiddenTaskbar()
+    {
+        Assert.True(WidgetLayoutRules.DoesTaskbarReserveSpace(0, 0, 2560, 1368, 0, 0, 2560, 1440));
+        Assert.False(WidgetLayoutRules.DoesTaskbarReserveSpace(0, 0, 2560, 1440, 0, 0, 2560, 1440));
+        Assert.False(WidgetLayoutRules.DoesTaskbarReserveSpace(0, 0, 2560, 1438, 0, 0, 2560, 1440));
+    }
+
+    [Theory]
+    [InlineData(0x00C00000, false, 0, 0, 2560, 1440, true)]  // WS_CAPTION borderless fullscreen covering taskbar
+    [InlineData(0x00040000, false, 0, 0, 2560, 1440, true)]  // WS_THICKFRAME borderless fullscreen covering taskbar
+    [InlineData(0x00C40000, true, 0, 0, 2560, 1440, true)]   // maximized + thickframe borderless game covering taskbar
+    [InlineData(0x00040000, true, 1, 1, 2559, 1438, true)]   // off-by-1~2px borderless fullscreen game
+    [InlineData(0x00C40000, true, 0, 0, 2560, 1368, false)]  // normal maximized app clamped to rcWork
+    public void ShouldTreatAsFullscreen_WhenTaskbarReservesSpace_CatchesBorderlessGamesWithoutFalsePositives(
+        int style, bool isMaximized, int l, int t, int r, int b, bool expected)
+    {
+        bool actual = WidgetLayoutRules.ShouldTreatAsFullscreen(
+            "UnrealWindow", false, style, 0, true, false,
+            l, t, r, b,
+            0, 0, 2560, 1440,
+            isMaximized: isMaximized,
+            processName: "GameClient",
+            taskbarReservesSpace: true);
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData("Progman", 0, null, false)]
+    [InlineData("WorkerW", 0, null, false)]
+    [InlineData("UnknownHostClass", 0, "StartMenuExperienceHost", false)]
+    [InlineData("OverlayWnd", 0x00000020, "OverlayApp", false)] // WS_EX_TRANSPARENT
+    [InlineData("OverlayWnd", 0x00000080, "OverlayApp", false)] // WS_EX_TOOLWINDOW
+    [InlineData("D3DGameClass", 0, "GameClient", true)]        // exclusive D3D fullscreen even with stretched rect
+    public void ShouldTreatAsFullscreen_WithSystemFullscreenFlag_RespectsExclusions(
+        string className, int exStyle, string? processName, bool expected)
+    {
+        bool actual = WidgetLayoutRules.ShouldTreatAsFullscreen(
+            className, false, 0, exStyle, true, false,
+            0, 0, 1440, 1080,
+            0, 0, 2560, 1440,
+            isMaximized: false,
+            processName: processName,
+            taskbarReservesSpace: true,
+            isSystemFullscreen: true);
+        Assert.Equal(expected, actual);
+    }
 }

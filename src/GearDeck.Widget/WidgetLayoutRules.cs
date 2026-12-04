@@ -7,6 +7,7 @@ internal static class WidgetLayoutRules
     private const int WsExTransparent = 0x00000020;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
+    private const int FullscreenTolerancePx = 2;
 
     private static readonly HashSet<string> ExcludedFullscreenClasses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -77,8 +78,43 @@ internal static class WidgetLayoutRules
         return tw >= th ? visH < th / 2 : visW < tw / 2;
     }
 
+    public static bool DoesTaskbarReserveSpace(
+        int workLeft, int workTop, int workRight, int workBottom,
+        int monLeft, int monTop, int monRight, int monBottom)
+    {
+        return workLeft > monLeft + FullscreenTolerancePx
+            || workTop > monTop + FullscreenTolerancePx
+            || workRight < monRight - FullscreenTolerancePx
+            || workBottom < monBottom - FullscreenTolerancePx;
+    }
+
+    public static bool IsDesktopClass(string? className)
+        => string.Equals(className, "Progman", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(className, "WorkerW", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsOverlayExStyle(int exStyle)
+        => (exStyle & (WsExToolWindow | WsExTransparent | WsExNoActivate)) != 0;
+
+    public static bool IsExcludedShellWindow(string? className, bool sameProcessAsTray, string? processName)
+    {
+        if (sameProcessAsTray)
+            return true;
+
+        if (!string.IsNullOrEmpty(className) && ExcludedFullscreenClasses.Contains(className))
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(processName))
+        {
+            string normalized = Path.GetFileNameWithoutExtension(processName.Replace('\\', '/'));
+            if (ExcludedFullscreenProcesses.Contains(normalized))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>
-    /// 判断前台窗口是否为真正的全屏应用（排除桌面 Progman/WorkerW、Explorer 壳层、透明桌宠与普通带标题栏窗口）。
+    /// 判断前台窗口是否为真正的全屏应用（排除桌面 Progman/WorkerW、Explorer 壳层、透明桌宠与普通未覆盖任务栏的窗口）。
     /// </summary>
     public static bool ShouldTreatAsFullscreen(
         string? className,
@@ -90,23 +126,28 @@ internal static class WidgetLayoutRules
         int fgLeft, int fgTop, int fgRight, int fgBottom,
         int monLeft, int monTop, int monRight, int monBottom,
         bool isMaximized = false,
-        string? processName = null)
+        string? processName = null,
+        bool taskbarReservesSpace = false,
+        bool isSystemFullscreen = false)
     {
-        if (!isVisible || isCloaked || sameProcessAsTray)
+        if (!isVisible || isCloaked || IsExcludedShellWindow(className, sameProcessAsTray, processName))
             return false;
 
-        if (!string.IsNullOrEmpty(className) && ExcludedFullscreenClasses.Contains(className))
+        if (IsOverlayExStyle(exStyle))
             return false;
 
-        if (!string.IsNullOrWhiteSpace(processName))
-        {
-            string normalized = Path.GetFileNameWithoutExtension(processName.Replace('\\', '/'));
-            if (ExcludedFullscreenProcesses.Contains(normalized))
-                return false;
-        }
+        if (isSystemFullscreen)
+            return true;
 
-        if ((exStyle & (WsExToolWindow | WsExTransparent | WsExNoActivate)) != 0)
+        bool coversMonitor = fgLeft <= monLeft + FullscreenTolerancePx
+            && fgTop <= monTop + FullscreenTolerancePx
+            && fgRight >= monRight - FullscreenTolerancePx
+            && fgBottom >= monBottom - FullscreenTolerancePx;
+        if (!coversMonitor)
             return false;
+
+        if (taskbarReservesSpace)
+            return true;
 
         if ((style & WsCaption) == WsCaption)
             return false;
@@ -114,6 +155,6 @@ internal static class WidgetLayoutRules
         if ((style & WsThickFrame) != 0 || isMaximized)
             return false;
 
-        return fgLeft <= monLeft && fgTop <= monTop && fgRight >= monRight && fgBottom >= monBottom;
+        return true;
     }
 }

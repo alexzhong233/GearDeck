@@ -30,6 +30,7 @@ internal sealed class TaskbarWindow : IDisposable
     private const uint SwpFrameChanged = 0x0020;
     private const uint SwpShowWindow = 0x0040;
     private const uint UlwAlpha = 0x00000002;
+    private const uint GwHwndNext = 2;
     private const uint GwHwndPrev = 3;
     private const uint EventSystemForeground = 0x0003;
     private const uint EventSystemCaptureEnd = 0x0009;
@@ -37,7 +38,10 @@ internal sealed class TaskbarWindow : IDisposable
     private const uint WineventSkipOwnProcess = 0x0002;
     private const uint MonitorDefaultToNearest = 2;
     private const int DwmwaCloaked = 14;
+    private const int QunsBusy = 2;
+    private const int QunsRunningD3dFullScreen = 3;
     private const int WmDestroy = 0x0002;
+    private const int WmDisplayChange = 0x007E;
     private const int WmMouseActivate = 0x0021;
     private const int WmTimer = 0x0113;
     private const int WmMouseMove = 0x0200;
@@ -314,13 +318,15 @@ internal sealed class TaskbarWindow : IDisposable
                 if (!_testMode)
                 {
                     EnsureModeAndPosition(forceRender: false, forceZCheck: true);
-                    ScheduleZOrderBurst(60, 220);
+                    if (_state.Embedded)
+                        ScheduleZOrderBurst(60, 220);
                 }
                 return IntPtr.Zero;
 
             case 0x02E0 /* WM_DPICHANGED */:
+            case WmDisplayChange:
                 _dirtyRender = true;
-                EnsureModeAndPosition(forceRender: true);
+                EnsureModeAndPosition(forceRender: true, forceZCheck: true);
                 return IntPtr.Zero;
 
             case 0x001A /* WM_SETTINGCHANGE */:
@@ -449,11 +455,11 @@ internal sealed class TaskbarWindow : IDisposable
 
     private void OnWinEvent(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
     {
-        if (!IsHandleCreated || _testMode || !_state.Embedded || _usingChildMode || IsPopupFlyoutOpen())
+        if (!IsHandleCreated || _testMode || _usingChildMode || IsPopupFlyoutOpen())
             return;
         if (eventType == EventSystemCaptureEnd)
         {
-            if (hwnd == IntPtr.Zero || _trayPid == 0)
+            if (!_state.Embedded || hwnd == IntPtr.Zero || _trayPid == 0)
                 return;
             GetWindowThreadProcessId(hwnd, out uint pid);
             if (pid != _trayPid)
@@ -791,10 +797,25 @@ internal sealed class TaskbarWindow : IDisposable
             _floatY = Math.Clamp(_floatY, vs.Top, Math.Max(vs.Top, vs.Bottom - _height));
         }
 
+        var widgetRect = new RECT { Left = _floatX, Top = _floatY, Right = _floatX + _width, Bottom = _floatY + _height };
+        IntPtr mon = MonitorFromRect(ref widgetRect, MonitorDefaultToNearest);
+        IntPtr tray = FindWindow("Shell_TrayWnd", null);
+        if (IsFullscreenOnMonitor(mon, tray, default, checkTrayAutoHide: false))
+        {
+            if (!_hiddenByFullscreen)
+            {
+                ShowWindow(Handle, SwHide);
+                _hiddenByFullscreen = true;
+            }
+            return;
+        }
+        if (_hiddenByFullscreen)
+            _dirtyRender = true;
+
         if (!_hasRendered || _dirtyRender || forceRender)
             RenderCurrent();
 
-        bool needShow = !_everShown || !IsWindowVisible(Handle);
+        bool needShow = _hiddenByFullscreen || !_everShown || !IsWindowVisible(Handle);
         if (needShow || _frameChangedPending || _appliedX != _floatX || _appliedY != _floatY || _appliedW != _width || _appliedH != _height || !_appliedTopMost)
         {
             uint swpFlags = SwpNoActivate
@@ -803,6 +824,7 @@ internal sealed class TaskbarWindow : IDisposable
             SetWindowPos(Handle, HwndTopMost, _floatX, _floatY, _width, _height, swpFlags);
             _appliedX = _floatX; _appliedY = _floatY; _appliedW = _width; _appliedH = _height;
             _appliedTopMost = true;
+            _hiddenByFullscreen = false;
             _everShown = true;
             _frameChangedPending = false;
         }
@@ -1253,63 +1275,191 @@ internal sealed class TaskbarWindow : IDisposable
 
     private bool IsFullscreenForegroundOnMonitor(IntPtr tray, RECT trayRect)
     {
+        IntPtr mon = MonitorFromWindow(tray, MonitorDefaultToNearest);
+        return IsFullscreenOnMonitor(mon, tray, trayRect, checkTrayAutoHide: true);
+    }
+
+    private bool IsFullscreenOnMonitor(IntPtr mon, IntPtr tray, RECT trayRect, bool checkTrayAutoHide)
+    {
         try
         {
-            IntPtr mon = MonitorFromWindow(tray, MonitorDefaultToNearest);
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
             if (!GetMonitorInfo(mon, ref mi)) return false;
 
-            if (WidgetLayoutRules.IsTrayAutoHidden(
+            if (checkTrayAutoHide && WidgetLayoutRules.IsTrayAutoHidden(
                     trayRect.Left, trayRect.Top, trayRect.Right, trayRect.Bottom,
                     mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom))
                 return true;
 
-            IntPtr fg = GetForegroundWindow();
-            if (fg == IntPtr.Zero || fg == tray || fg == Handle) return false;
-            RECT fgRect;
-            int dwmBounds = DwmGetWindowAttribute(fg, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out fgRect, Marshal.SizeOf<RECT>());
-            if (dwmBounds != 0 && !GetWindowRect(fg, out fgRect)) return false;
+            bool taskbarReservesSpace = WidgetLayoutRules.DoesTaskbarReserveSpace(
+                mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Right, mi.rcWork.Bottom,
+                mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom);
 
-            var sb = new StringBuilder(128);
-            int len = GetClassName(fg, sb, sb.Capacity);
-            string className = len > 0 ? sb.ToString(0, len) : "";
+            uint trayPid = _trayPid;
+            if (trayPid == 0 && tray != IntPtr.Zero)
+                GetWindowThreadProcessId(tray, out trayPid);
 
-            GetWindowThreadProcessId(fg, out uint fgPid);
-            GetWindowThreadProcessId(tray, out uint trayPid);
-            bool sameProcessAsTray = fgPid != 0 && fgPid == trayPid;
-
-            int style = GetWindowLong(fg, GwlStyle);
-            int exStyle = GetWindowLong(fg, GwlExStyle);
-            bool isVisible = IsWindowVisible(fg);
-            bool isCloaked = DwmGetWindowAttribute(fg, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
-
-            bool isMaximized = IsZoomed(fg);
-            if (!WidgetLayoutRules.ShouldTreatAsFullscreen(
-                className, sameProcessAsTray, style, exStyle, isVisible, isCloaked,
-                fgRect.Left, fgRect.Top, fgRect.Right, fgRect.Bottom,
-                mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom,
-                isMaximized: isMaximized))
-                return false;
-
-            string? procName = null;
-            if (fgPid != 0)
+            bool sysD3dFullscreen = false;
+            bool sysBusyFullscreen = false;
+            if (SHQueryUserNotificationState(out int quns) == 0)
             {
-                try
-                {
-                    using var p = Process.GetProcessById((int)fgPid);
-                    procName = p.ProcessName;
-                }
-                catch { }
+                sysD3dFullscreen = quns == QunsRunningD3dFullScreen;
+                sysBusyFullscreen = quns == QunsBusy;
             }
 
-            return WidgetLayoutRules.ShouldTreatAsFullscreen(
-                className, sameProcessAsTray, style, exStyle, isVisible, isCloaked,
-                fgRect.Left, fgRect.Top, fgRect.Right, fgRect.Bottom,
-                mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom,
-                isMaximized: isMaximized,
-                processName: procName);
+            IntPtr fg = GetForegroundWindow();
+            if (checkTrayAutoHide && (fg == tray || fg == Handle))
+                return false;
+
+            bool scanMonitorZOrder = false;
+            if (fg == IntPtr.Zero)
+            {
+                IntPtr primaryRef = tray != IntPtr.Zero ? tray : Handle;
+                if (sysD3dFullscreen && mon == MonitorFromWindow(primaryRef, MonitorDefaultToNearest))
+                    return true;
+                scanMonitorZOrder = true;
+            }
+            else if (MonitorFromWindow(fg, MonitorDefaultToNearest) != mon)
+            {
+                scanMonitorZOrder = true;
+            }
+            else
+            {
+                if (EvaluateCandidateFullscreen(
+                        fg, mi, trayPid, taskbarReservesSpace,
+                        isSystemFullscreen: sysD3dFullscreen || sysBusyFullscreen,
+                        out bool isOverlay, out bool isShellPopup, out bool isDesktop))
+                    return true;
+
+                if (isDesktop || isShellPopup)
+                    return false;
+                if (isOverlay)
+                    scanMonitorZOrder = true;
+                else
+                    return false;
+            }
+
+            if (!scanMonitorZOrder)
+                return false;
+
+            IntPtr cur = GetTopWindow(IntPtr.Zero);
+            for (int steps = 0; cur != IntPtr.Zero && steps < 64; steps++)
+            {
+                if (cur != Handle && cur != tray && MonitorFromWindow(cur, MonitorDefaultToNearest) == mon)
+                {
+                    if (EvaluateCandidateFullscreen(
+                            cur, mi, trayPid, taskbarReservesSpace,
+                            isSystemFullscreen: false,
+                            out bool isOverlay, out bool isShellPopup, out bool isDesktop))
+                        return true;
+
+                    if (isDesktop)
+                        return false;
+                    if (!isOverlay && !isShellPopup)
+                        return false;
+                }
+                cur = GetWindow(cur, GwHwndNext);
+            }
+
+            return false;
         }
         catch { return false; }
+    }
+
+    private static bool EvaluateCandidateFullscreen(
+        IntPtr hwnd,
+        MONITORINFO mi,
+        uint trayPid,
+        bool taskbarReservesSpace,
+        bool isSystemFullscreen,
+        out bool isOverlay,
+        out bool isShellPopup,
+        out bool isDesktop)
+    {
+        isOverlay = false;
+        isShellPopup = false;
+        isDesktop = false;
+
+        if (!IsWindowVisible(hwnd) || IsIconic(hwnd))
+        {
+            isOverlay = true;
+            return false;
+        }
+
+        if (DwmGetWindowAttribute(hwnd, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+        {
+            isOverlay = true;
+            return false;
+        }
+
+        var sb = new StringBuilder(128);
+        int len = GetClassName(hwnd, sb, sb.Capacity);
+        string className = len > 0 ? sb.ToString(0, len) : "";
+
+        GetWindowThreadProcessId(hwnd, out uint hwndPid);
+        bool sameProcessAsTray = hwndPid != 0 && hwndPid == trayPid;
+
+        if (WidgetLayoutRules.IsDesktopClass(className))
+        {
+            isDesktop = true;
+            return false;
+        }
+
+        int style = GetWindowLong(hwnd, GwlStyle);
+        int exStyle = GetWindowLong(hwnd, GwlExStyle);
+        if (WidgetLayoutRules.IsOverlayExStyle(exStyle))
+        {
+            isOverlay = true;
+            return false;
+        }
+
+        if (WidgetLayoutRules.IsExcludedShellWindow(className, sameProcessAsTray, null))
+        {
+            isShellPopup = true;
+            return false;
+        }
+
+        RECT rect;
+        int dwmBounds = DwmGetWindowAttribute(hwnd, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out rect, Marshal.SizeOf<RECT>());
+        if ((dwmBounds != 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top) && !GetWindowRect(hwnd, out rect))
+            return false;
+
+        bool isMaximized = IsZoomed(hwnd);
+        if (!WidgetLayoutRules.ShouldTreatAsFullscreen(
+                className, sameProcessAsTray, style, exStyle, isVisible: true, isCloaked: false,
+                rect.Left, rect.Top, rect.Right, rect.Bottom,
+                mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom,
+                isMaximized: isMaximized,
+                processName: null,
+                taskbarReservesSpace: taskbarReservesSpace,
+                isSystemFullscreen: isSystemFullscreen))
+            return false;
+
+        string? procName = null;
+        if (hwndPid != 0)
+        {
+            try
+            {
+                using var p = Process.GetProcessById((int)hwndPid);
+                procName = p.ProcessName;
+            }
+            catch { }
+        }
+
+        if (!WidgetLayoutRules.ShouldTreatAsFullscreen(
+                className, sameProcessAsTray, style, exStyle, isVisible: true, isCloaked: false,
+                rect.Left, rect.Top, rect.Right, rect.Bottom,
+                mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom,
+                isMaximized: isMaximized,
+                processName: procName,
+                taskbarReservesSpace: taskbarReservesSpace,
+                isSystemFullscreen: isSystemFullscreen))
+        {
+            isShellPopup = true;
+            return false;
+        }
+
+        return true;
     }
 
     private bool IsLightCached()
@@ -1377,8 +1527,10 @@ internal sealed class TaskbarWindow : IDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string? cls, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int pquns);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder lpClassName, int nMaxCount);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint lpdwProcessId);
@@ -1390,9 +1542,11 @@ internal sealed class TaskbarWindow : IDisposable
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+    [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT lprc, uint flags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
     [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmodWinEventProc, WinEventDelegate lpfnWinEventProc, uint idProcess, uint idThread, uint dwFlags);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
