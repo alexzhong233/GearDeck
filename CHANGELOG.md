@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v2.6.1] - 2026-12-04
+
+- **Windows 任务栏贴片全屏检测加固**：兼容带 `WS_CAPTION` / `WS_THICKFRAME` / 最大化标志及 1～2px 边界误差的无边框全屏游戏，接入 `SHQueryUserNotificationState` 覆盖独占 D3D 与拉伸分辨率全屏，支持多屏焦点切至副屏与游戏内叠加层时的 Z-Order 穿透检测，并为桌面悬浮模式同步补齐全屏隐藏与 `WM_DISPLAYCHANGE` 响应。
+- **键盘工作台、通用分享与场景交互重构**：将 LEOBOG Hi98C Pro 与各类键盘统一收敛至单层 `KeyboardStudioView`（融合硬件、休眠、低电提醒与官方驱动入口），将低电自动节能下沉至单设备面板，扩展全外设 `GD1:` 通用配置分享，在游戏页整合紧凑场景卡片与启用开关，并通用化 98% 配列与置顶键位速查浮层。
+
 ## [v2.6.0] - 2026-12-02
 
 - **通用键盘工作台与磁轴单键/成组 RT**：将 LEOBOG 键盘驱动抽象升级为通用 `KeyboardStudioView` + 可复用键阵画布 `KeyboardMatrixCanvas`（支持 60% / 65% / 75% / 80% / 98% / 100% 物理配列、左键拖拽框选与快捷选区），新增三层磁轴触发调校体系（全局基线 < 成组 RT < 单键覆写）、SOCD / SpeedTap 急停配对、4 套玩家预设、ROG 磁轴安全协议适配、游戏自动切换磁轴方案联动，以及无损保留 LEOBOG Hi98C Pro 完整控制台。
