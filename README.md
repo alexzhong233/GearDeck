@@ -8,10 +8,11 @@
 ![Platforms](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS%2012%2B-2ea44f?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square)
 ![Avalonia](https://img.shields.io/badge/UI-Avalonia%2011%20%2B%20FluentAvaloniaUI-8B5CF6?style=flat-square)
+![QQ Group](https://img.shields.io/badge/QQ%20%E4%BA%A4%E6%B5%81%E7%BE%A4-1138847780-12B7F5?style=flat-square)
 
 **简体中文** | [English](README_EN.md)
 
-[下载安装包 (Releases)](https://github.com/alexzhong233/GearDeck/releases) · [快速安装](#快速安装与使用) · [支持设备与协议矩阵](#已接入品牌与硬件宏矩阵) · [本地构建](#本地构建与验证)
+[下载安装包 (Releases)](https://github.com/alexzhong233/GearDeck/releases) · [快速安装](#快速安装与使用) · [支持设备与协议矩阵](#已接入品牌与硬件宏矩阵) · [本地构建](#本地构建与验证) · **QQ 交流群：1138847780**
 
 </div>
 
@@ -27,7 +28,7 @@
 
 基于 **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI** 原生打造，兼顾 **Windows 11 Mica** 与 **macOS AcrylicBlur** 视觉体验：
 
-- **拒绝“全家桶”常驻**：一套界面覆盖 **23 个原生 HID Provider**，告别为每个外设同时挂四五个臃肿官方驱动。
+- **拒绝“全家桶”常驻**：一套界面覆盖 **24 个原生 HID Provider**，告别为每个外设同时挂四五个臃肿官方驱动。
 - **真实电量守恒**：仅展示或回退保存真实观测过的电量（`LastKnownBatteries`），绝不凭空估算或伪造有线模式未上报的电量数字；分体式耳机防止瞬时轮询未返回误判休眠。
 - **极致轻量化与 Zero-SSD 静默运行**：Windows 任务栏贴片（`GearDeck.Widget`）纯 Win32 + `SkiaSharp` + `PerMonitorV2` 渲染，非调试模式下不写日常磁盘日志；关闭系统监控或取消勾选单个指标即可停止对应底层采样。
 - **反作弊安全优先**：系统监控坚持纯用户态原生 API（可选只读 **HWiNFO Shared Memory v2** 桥接，**不内置任何 Ring-0 内核驱动**）；软件宏支持一键关闭并真实卸载全局钩子，且界面清晰提示竞技游戏风险。
@@ -36,7 +37,7 @@
 
 ## 核心功能亮点
 
-### 1. 多品牌外设原生参数与板载管理（23 个 Provider）
+### 1. 多品牌外设原生参数与板载管理（24 个 Provider）
 - **鼠标深度调参**：多档 DPI / X·Y 独立灵敏度、125–8000 Hz 回报率、性能/竞技模式、MotionSync、直线修正、波纹控制、移动唤醒、LOD 与非对称抬起高度、角度校准、防抖延迟、休眠时间、板载配置槽位及物理按键重映射（含 Razer 严格 `tid=0x10` 与底面按键）。
 - **通用键盘工作台与磁轴单键 / 成组 RT**：内置 6 套常用物理配列（60% / 65% / 75% / 80% / 98% / 100%）与支持框选的键阵画布，覆盖全局基线 / 成组 RT（Group RT）/ 单键覆写（Per-Key RT）三层调校与 SOCD（A↔D / W↔S）配对，兼容游戏规则自动切换、`GD1:` 跨设备分享码及半透明速查浮层，并无损整合 LEOBOG Hi98C Pro 完整控制台、VIA/QMK、ROG 磁轴安全协议与耳机/手柄/底座设备。
 - **统一双模注册表 & 设备体验增强**：通过 `DeviceRegistry` 自动归一化有线/2.4G 双模设备，支持设备置顶排序、自定义标签、已记忆离线设备卡、基于实测耗电速率的剩余续航估算、低电量自动降频节能与一键切换 FPS / 办公 / 夜航场景模式。
@@ -81,7 +82,7 @@
 
 | 功能模块 | Windows 10/11 | macOS 12+ |
 | --- | --- | --- |
-| 外设 HID 发现与调参（23 个 Provider） | ✅ 完整支持 | ✅ IOHID + `ioreg` 蓝牙电量 |
+| 外设 HID 发现与调参（24 个 Provider） | ✅ 完整支持 | ✅ IOHID + `ioreg` 蓝牙电量 |
 | 19 款 FPS 灵敏度换算 & 诊断日志 | ✅ 完整支持 | ✅ 完整支持 |
 | 前台应用 / 游戏识别自动切配置 | ✅ Win32 + 全屏独占判定 | ✅ `NSWorkspace` 原生进程检测 + `/Applications` & Steam 扫描 |
 | 状态栏驻留 & 实时电量展示 | ✅ Win32 托盘 + 纯 Win32 任务栏贴片（可排序） | ✅ Retina 双行菜单栏平铺 / 图标 + 1:1 实时预览 |
@@ -97,7 +98,8 @@
 | --- | --- | --- | --- |
 | 狼蛛 AULA / Incott | `0xFFA8` SSHS 2.0 磁轴/微动与 `0x09`（含 DPI/回报率/LOD/映射） | ✅ `Incott 0x09`（10 组 320B） | ✅ 已验证 |
 | VIA / QMK / Vial 设备 | `0xFF60:0x0061` Raw HID（键盘、磁轴键盘与 Ploopy 等 VIA 鼠标） | ✅ 标准动态宏（`0x0C`~`0x0F`） | ✅ 已验证 |
-| 罗技 Logitech | HID++ 2.0（`0x1004/0x1000`、`0x2202` 步进 5 DPI `100–44000`、`0x8061`、`0x8100` Format 8、HITS `0x1B0C`）与 G600 专有协议 | ✅ `0x8100` 经典布局 & Format 8（PRO X3 SUPERSTRIKE，CRC-CCITT 校验） | ✅ 已验证 |
+| 罗技 Logitech | HID++ 2.0（`0x1004/0x1000`、`0x2202` HERO 2 步进 5 DPI `100–44000`/X·Y 独立/3 档 LOD、`0x8061` `125–8000 Hz`、`0x8100` Format 8、HITS `0x1B0C`）与 G600 专有协议；支持 **G PRO X SUPERLIGHT 2（GPW3 / DEX，`046D:C09B/C0A0/C54D`）**、GPW2（`046D:C094/C547`）及 PRO X3 双模自动归一 | ✅ `0x8100` 经典布局 & Format 8（PRO X3 SUPERSTRIKE，CRC-CCITT 校验） | ✅ 已验证 |
+| 渴创 Keychron | `0xFFC1` 私有 64B 协议（**G6 HE 8K `3434:D09D`** + **TurboLink 8K 底座 `3434:D05A`** 双模自动归一，MagOptic 光学/磁轴微动切换、12 档行程与 11 档 RT、分离式 8K 回报率、11 档 LOD、20K FPS 竞技模式、真实电量及底座充电指示灯与灯效，支持跳转 `launcher.keychron.com`）与 VIA/QMK 键盘 | ⚙️ 仅支持软件宏 | ✅ 已验证 |
 | Sinowealth（中颖 8051） | `0x258A` 白名单游戏鼠（Glorious Model O/D 有线、Delux M800DB 等） | ✅ `0x30` 协议 + 按键宏绑定 | ✅ 已实现 |
 | Redragon 红龙 | `0x04D9` 白名单（M908 Impact / M711 Cobra，5 档板载切换） | ✅ 15 组 256B `0xF3` 宏直写 | ✅ 已实现 |
 | 雷蛇 Razer | 91B Feature（class `07`/`02`，Viper V3 Pro `35000 DPI`/步进 1、按键重映射严格 `tid=0x10` 含底面 DPI 键、非对称 LOD） | ⚙️ 仅支持软件宏 & 单键重映射 | ✅ 已验证 |
@@ -140,7 +142,7 @@ Windows 构建后可直接运行 `src/GearDeck.Desktop/bin/Release/net8.0/GearDe
 .github/workflows/     GitHub Actions 双端自动编译、测试、打包与 Release 工作流
 docs/                  项目文档与 README 展示截图（docs/images/）
 scripts/               Windows 打包（package-release.ps1）与 Inno Setup 安装脚本（installer.iss）
-src/GearDeck.Core      核心模型、统一设备注册表（DeviceRegistry）、HID 安全通道、23 个 Provider 与更新客户端
+src/GearDeck.Core      核心模型、统一设备注册表（DeviceRegistry）、HID 安全通道、24 个 Provider 与更新客户端
 src/GearDeck.Desktop   Avalonia 11 + FluentAvaloniaUI 跨平台主程序（Windows + macOS）
 src/GearDeck.Widget    Windows 纯 Win32 + SkiaSharp 独立轻量任务栏贴片（PerMonitorV2）
 src/Shared             Desktop 与 Widget 复用的跨平台系统指标引擎与 HWiNFO Shared Memory 只读桥接

@@ -179,7 +179,7 @@ public static class VendorDriverCatalog
     private static readonly WebDriverInfo LamzuWeb = new("lamzu", "打开兰族网页驱动", "https://www.lamzu.net/#/project/items");
     private static readonly WebDriverInfo RogWeb = new("rog", "打开 ROG Gear Link 网页驱动", "https://gearlink.asus.com");
     private static readonly WebDriverInfo MchoseWeb = new("mchose", "打开迈从网页驱动", "https://www.maicong.cn");
-    private static readonly WebDriverInfo KeychronWeb = new("keychron", "打开 Keychron Launcher", "https://launcher.keychron.com");
+    private static readonly WebDriverInfo KeychronWeb = new("keychron", "打开 Keychron Launcher", "https://launcher.keychron.com/#/setting");
     private static readonly WebDriverInfo PulsarWeb = new("pulsar", "打开 Pulsar Bibimbap", "https://bibimbap.pulsar.gg");
     private static readonly WebDriverInfo ScyroxWeb = new("scyrox", "打开 Scyrox 网页驱动", "https://scyrox.net");
     private static readonly WebDriverInfo MloongWeb = new("mloong", "打开 MLOONG HUB 网页驱动", "https://hub.mloongplanet.com/");
@@ -275,7 +275,7 @@ public static class VendorDriverCatalog
         if (vid is 0x31E3 or 0x03EB || id.StartsWith("wooting:") || name.Contains("wooting"))
             return new VendorDriverLinks(null, WootingWeb);
 
-        if (vid == 0x3434 || id.StartsWith("keychron:") || name.Contains("keychron"))
+        if (vid == 0x3434 || id.StartsWith("keychron:") || id.StartsWith("keychron-mouse:") || name.Contains("keychron"))
             return new VendorDriverLinks(null, KeychronWeb);
 
         if (id.StartsWith("monsgeek:") || name.Contains("monsgeek") || name.Contains("akko"))

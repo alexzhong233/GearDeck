@@ -57,6 +57,77 @@ public class DeviceUnifierTests
     }
 
     [Fact]
+    public void Unify_LogitechGpw3AndKeychronG6He8k_DualMode_MergesIntoCanonicalCard()
+    {
+        var raw = new List<PeripheralDevice>
+        {
+            new()
+            {
+                Id = "logi:C54D:01",
+                VendorId = 0x046D,
+                ProductId = 0xC54D,
+                Name = "Logitech G PRO X SUPERLIGHT 2",
+                Kind = DeviceKind.Mouse,
+                Provider = "Logitech",
+                Connected = true,
+                IsSleeping = true,
+                Transport = "2.4G",
+            },
+            new()
+            {
+                Id = "logi:C09B:FF",
+                VendorId = 0x046D,
+                ProductId = 0xC09B,
+                Name = "Logitech G PRO X SUPERLIGHT 2",
+                Kind = DeviceKind.Mouse,
+                Provider = "Logitech",
+                Connected = true,
+                Transport = "USB",
+                BatteryPercent = 88,
+                State = BatteryState.Charging,
+            },
+            new()
+            {
+                Id = "keychron-mouse:3434-D05A",
+                VendorId = 0x3434,
+                ProductId = 0xD05A,
+                Name = "Keychron G6 HE 8K",
+                Kind = DeviceKind.Mouse,
+                Provider = "Keychron",
+                Connected = true,
+                IsSleeping = true,
+                Transport = "2.4G",
+            },
+            new()
+            {
+                Id = "keychron-mouse:3434-D09D",
+                VendorId = 0x3434,
+                ProductId = 0xD09D,
+                Name = "Keychron G6 HE 8K",
+                Kind = DeviceKind.Mouse,
+                Provider = "Keychron",
+                Connected = true,
+                Transport = "USB",
+                BatteryPercent = 62,
+                State = BatteryState.Normal,
+            },
+        };
+
+        var result = DeviceUnifier.Unify(raw);
+
+        Assert.Equal(2, result.Devices.Count);
+        var gpw3 = Assert.Single(result.Devices, d => d.VendorId == 0x046D);
+        Assert.Equal("logi:C54D:01", gpw3.Id);
+        Assert.Equal(88, gpw3.BatteryPercent);
+        Assert.Equal("logi:C09B:FF", result.ActiveTransportRouting["logi:C54D:01"]);
+
+        var keychron = Assert.Single(result.Devices, d => d.VendorId == 0x3434);
+        Assert.Equal("keychron-mouse:3434-D05A", keychron.Id);
+        Assert.Equal(62, keychron.BatteryPercent);
+        Assert.Equal("keychron-mouse:3434-D09D", result.ActiveTransportRouting["keychron-mouse:3434-D05A"]);
+    }
+
+    [Fact]
     public void Unify_RazerAngryMiaoAndNameMatchedAtk_MergeIntoSingleCanonicalDevice()
     {
         var raw = new List<PeripheralDevice>

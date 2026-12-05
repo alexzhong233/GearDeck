@@ -8,10 +8,11 @@
 ![Platforms](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS%2012%2B-2ea44f?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square)
 ![Avalonia](https://img.shields.io/badge/UI-Avalonia%2011%20%2B%20FluentAvaloniaUI-8B5CF6?style=flat-square)
+![QQ Group](https://img.shields.io/badge/QQ%20Group-1138847780-12B7F5?style=flat-square)
 
 [简体中文](README.md) | **English**
 
-[Download (Releases)](https://github.com/alexzhong233/GearDeck/releases) · [Quick Start](#quick-start) · [Supported Devices & Macros](#supported-brands--onboard-macro-matrix) · [Build from Source](#build--verification)
+[Download (Releases)](https://github.com/alexzhong233/GearDeck/releases) · [Quick Start](#quick-start) · [Supported Devices & Macros](#supported-brands--onboard-macro-matrix) · [Build from Source](#build--verification) · **QQ Group: 1138847780**
 
 </div>
 
@@ -27,7 +28,7 @@
 
 Built with **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI**, delivering native **Windows 11 Mica** and **macOS AcrylicBlur** experiences:
 
-- **No More Bloatware Suites**: One unified app covers **23 native HID providers**, replacing heavy always-running vendor suites across different brands.
+- **No More Bloatware Suites**: One unified app covers **24 native HID providers**, replacing heavy always-running vendor suites across different brands.
 - **Honest Battery Reporting**: Displays or falls back exclusively to real observed percentages (`LastKnownBatteries`) — never fabricates estimates when wired or sleeping, and avoids false sleep states on split TWS earbuds.
 - **Ultra-Light & Zero-SSD Idle Footprint**: `GearDeck.Widget` renders via pure Win32 + `SkiaSharp` (`PerMonitorV2`) with no daily disk logging in non-debug mode; disabling system monitoring or unchecking individual metrics immediately stops their underlying sensor polls.
 - **Anti-Cheat Safe by Design**: Uses pure user-mode native OS APIs (plus optional read-only **HWiNFO Shared Memory v2** bridging, **zero Ring-0 kernel drivers**). Software macros can be globally toggled off at any time to immediately unhook background listeners, with clear in-app anti-cheat warnings.
@@ -36,7 +37,7 @@ Built with **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI**, delivering native *
 
 ## Key Features
 
-### 1. Native Multi-Brand HID Tuning & Onboard Profiles (23 Providers)
+### 1. Native Multi-Brand HID Tuning & Onboard Profiles (24 Providers)
 - **Mice**: Multi-stage DPI / independent X·Y sensitivity, 125–8000 Hz polling rate, performance/competitive modes, MotionSync, angle snapping, ripple control, motion wake, LOD & asymmetric lift-off distance, angle tuning, debounce latency, sleep timeout, onboard profile slots, and physical button remapping (including Razer strict `tid=0x10` & bottom DPI button).
 - **Universal Keyboard Studio & Per-Key / Group Magnetic RT**: Includes 6 physical layouts (60% / 65% / 75% / 80% / 98% / 100%) and a drag-selectable key matrix canvas supporting 3-tier tuning (`Global < Group RT < Per-Key RT`), SOCD (`A↔D` / `W↔S`) pairing, per-game magnetic profile auto-switching, `GD1:` share codes, and an always-on-top quick overlay — alongside full embedded LEOBOG Hi98C Pro controls, VIA/QMK, ROG magnetic protocol, headsets, controllers, and charging docks.
 - **Unified Registry & Device UX**: `DeviceRegistry` merges wired/2.4G modes cleanly, plus pinned device ordering, custom tags, remembered offline device cards, real-rate battery life estimates, automatic low-battery power saver, and 1-click scenario switching (FPS / Office / Eco).
@@ -81,7 +82,7 @@ Built with **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI**, delivering native *
 
 | Feature | Windows 10/11 | macOS 12+ |
 | --- | --- | --- |
-| Peripheral HID Discovery & Tuning (23 Providers) | ✅ Full support | ✅ IOHID + `ioreg` Bluetooth battery |
+| Peripheral HID Discovery & Tuning (24 Providers) | ✅ Full support | ✅ IOHID + `ioreg` Bluetooth battery |
 | 19-Game FPS Sensitivity Converter & Diagnostics | ✅ Full support | ✅ Full support |
 | Foreground App / Game Auto-Profile Switching | ✅ Win32 + exclusive fullscreen detection | ✅ `NSWorkspace` native detection + `/Applications` & Steam scan |
 | Tray & Always-On Status Bar | ✅ Win32 Tray + pure Win32 Taskbar Widget (reorderable) | ✅ Retina dual-line menu bar icons + 1:1 live preview |
@@ -97,7 +98,8 @@ Built with **C# / .NET 8 + Avalonia 11 + FluentAvaloniaUI**, delivering native *
 | --- | --- | --- | --- |
 | AULA / Incott | `0xFFA8` SSHS 2.0 Hall-effect/micro-switch & `0x09` (DPI/polling/LOD/remap) | ✅ `Incott 0x09` (10 slots, 320B) | ✅ Verified |
 | VIA / QMK / Vial | `0xFF60:0x0061` Raw HID (keyboards, HE boards & VIA mice like Ploopy) | ✅ Dynamic macros (`0x0C`–`0x0F`) | ✅ Verified |
-| Logitech | HID++ 2.0 (`0x1004/0x1000`, `0x2202` 5-step DPI `100–44000`, `0x8061`, `0x8100` Format 8, HITS `0x1B0C`) & G600 protocol | ✅ Classic `0x8100` & Format 8 (PRO X3 SUPERSTRIKE, CRC-CCITT) | ✅ Verified |
+| Logitech | HID++ 2.0 (`0x1004/0x1000`, `0x2202` 5-step DPI `100–44000`/XY/3-level LOD, `0x8061` `125–8000 Hz`, `0x8100` Format 8, HITS `0x1B0C`) & G600 protocol; **PRO X SUPERLIGHT 2 (GPW3 / DEX, `046D:C09B/C0A0/C54D`)**, GPW2 (`046D:C094/C547`) & PRO X3 dual-mode unification | ✅ Classic `0x8100` & Format 8 (PRO X3 SUPERSTRIKE, CRC-CCITT) | ✅ Verified |
+| Keychron | `0xFFC1` proprietary 64B protocol (**G6 HE 8K `3434:D09D`** + **TurboLink 8K Dock `3434:D05A`** dual-mode unification, MagOptic optical/magnetic switch mode, 12-level actuation + 11-level RT, separate 8K polling, 11-level LOD, 20K FPS mode, real battery %, dock charge LED & RGB, `launcher.keychron.com` link) + VIA/QMK boards | ⚙️ Software macros only | ✅ Verified |
 | Sinowealth (8051) | `0x258A` allowlist gaming mice (Glorious Model O/D wired, Delux M800DB, etc.) | ✅ `0x30` protocol + key macro binding | ✅ Implemented |
 | Redragon | `0x04D9` allowlist (M908 Impact / M711 Cobra, 5 onboard profiles) | ✅ 15 slots, 256B `0xF3` direct write | ✅ Implemented |
 | Razer | 91B Feature (class `07`/`02`, Viper V3 Pro `35000 DPI`/1-DPI step, strict `tid=0x10` key remap incl. bottom DPI key, asymmetric LOD) | ⚙️ Software macros & single-key remap | ✅ Verified |
@@ -140,7 +142,7 @@ After building on Windows, launch `src/GearDeck.Desktop/bin/Release/net8.0/GearD
 .github/workflows/     GitHub Actions dual-platform CI build, test, packaging, and release workflows
 docs/                  Project documentation and README showcase screenshots (docs/images/)
 scripts/               Windows packaging (package-release.ps1) and Inno Setup script (installer.iss)
-src/GearDeck.Core      Core models, DeviceRegistry, safe HID channels, 23 providers, sensitivity & updater
+src/GearDeck.Core      Core models, DeviceRegistry, safe HID channels, 24 providers, sensitivity & updater
 src/GearDeck.Desktop   Avalonia 11 + FluentAvaloniaUI cross-platform desktop app (Windows + macOS)
 src/GearDeck.Widget    Pure Win32 + SkiaSharp lightweight Windows taskbar widget (PerMonitorV2)
 src/Shared             Cross-platform system metrics engine & HWiNFO Shared Memory read-only bridge

@@ -17,7 +17,8 @@ public static partial class DeviceImageService
 {
     public static IReadOnlyList<CloudPresetImageItem> CuratedCloudPresets { get; } =
     [
-        new("cloud_gpx3", "Logitech PRO X3 / Superlight Series (OpenMouse)", "Logitech", "usb:046d:c54f;usb:046d:c094;pro x3;superstrike;superlight", "https://img.openmouse.app/logitech-pro-x3-superstrike.png", false),
+        new("cloud_gpx3", "Logitech PRO X3 SUPERSTRIKE (OpenMouse)", "Logitech", "usb:046d:c54f;usb:046d:c0a9;pro x3;superstrike", "https://img.openmouse.app/logitech-pro-x3-superstrike.png", false),
+        new("cloud_gpx_superlight_2", "Logitech G PRO X SUPERLIGHT 2 / GPW3 (OpenMouse)", "Logitech", "usb:046d:c09b;usb:046d:c54d;usb:046d:c0a0;usb:046d:c094;usb:046d:c547;superlight 2;superlight;gpw3;gpw2", "https://img.openmouse.app/logitech-pro-x-superlight-2c.png", false),
         new("cloud_gpw_svg", "Logitech G PRO Wireless (OpenMouse)", "Logitech", "usb:046d:c088;g pro wireless;gpw", "https://img.openmouse.app/logitech-gpro-wireless.png", false),
         new("cloud_g502x", "Logitech G502 X Plus (OpenMouse)", "Logitech", "usb:046d:c08b;usb:046d:c08d;g502", "https://img.openmouse.app/logitech-g502-x-plus.png", false),
         new("cloud_viper_v3", "Razer Viper V3 Pro 毒蝰 V3 Pro (OpenMouse)", "Razer", "usb:1532:00c1;viper v3 pro;viper", "https://img.openmouse.app/razer-viper-v3-pro.png", false),
@@ -41,6 +42,8 @@ public static partial class DeviceImageService
         new("cloud_apex5", "飞智八爪鱼 5 (Flydigi Apex 5)", "Flydigi", "usb:37d7:2501;usb:37d7:6001;apex 5;八爪鱼 5;cd2", "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex5.png", false),
         new("cloud_apex6", "飞智八爪鱼 6 Pro (Flydigi Apex 6 Pro)", "Flydigi", "usb:37d7:2502;apex 6;八爪鱼 6", "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex6-pro.png", false),
         new("cloud_apex4", "飞智八爪鱼 4 (Flydigi Apex 4)", "Flydigi", "usb:04b4:2412;apex 4;八爪鱼 4", "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex4.png", false),
+        new("cloud_keychron_g6_he", "Keychron G6 HE 8K (Official White)", "Keychron", "usb:3434:d09d;g6 he;keychron g6", "https://launcher.keychron.com/static/device/875876509/image/01a0cc49-036c-7548-a27d-f494665d7dfc.png", false),
+        new("cloud_keychron_turbolink", "Keychron TurboLink 8K (Official)", "Keychron", "usb:3434:d05a;turbolink", "https://launcher.keychron.com/static/device/875876442/image/01a08946-704c-709d-a8bc-57681c5beb8a.png", false),
         new("cloud_wooting_kb", "Wooting / Keychron Custom Keyboard (Piper)", "Keyboard", "usb:31e3:;usb:3434:;wooting;keychron;nuphy;drunkdeer", $"{PiperSvgBaseUrl}logitech-g-pro-keyboard.svg", true),
         new("cloud_mloong_mx301", "MLOONG MX301 PRO", "MLOONG", "usb:a8a5:2255;mloong;mx301;mx-301", "https://hub.mloongplanet.com/old/mx-301.webp", false),
         new("cloud_leobog_hi98", "LEOBOG Hi98 / Hi98C Pro", "LEOBOG", "usb:3554:fa09;leobog;hi98;hi98c", "https://cdn.shopify.com/s/files/1/0607/1563/0808/files/Leobog-Hi98-hi98c-pro-Wireless-aluminum-trimode-Mechanical-Keyboard-assembled-blue-buy_7c0463f4-af7f-4b5c-8609-63b1f22c1252.png?v=1761868124", false),

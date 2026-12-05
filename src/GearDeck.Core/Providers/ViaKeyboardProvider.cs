@@ -93,7 +93,7 @@ public sealed class ViaKeyboardProvider : IPeripheralProvider, ITunablePeriphera
                 || (hasCatalog && cat?.ParsedKind == DeviceKind.Mouse && !IsKeychronMouseName(rawName)));
             if (hasCatalog && cat != null && cat.ParsedKind != DeviceKind.Keyboard && !isViaMouse)
                 continue;
-            if (vid == 0x3434 && IsKeychronMouseName(rawName))
+            if (vid == 0x3434 && (pid is 0xD09D or 0xD05A || IsKeychronMouseName(rawName) || ifaces.Any(d => HidSafe.PrimaryUsage(d).UsagePage == 0xFFC1)))
                 continue;
             bool catalogHit = hasCatalog && (cat?.ParsedKind == DeviceKind.Keyboard || isViaMouse);
             bool knownBrand = KnownKeyboardBrands.TryGetValue(vid, out var brandMeta);
@@ -529,7 +529,9 @@ public sealed class ViaKeyboardProvider : IPeripheralProvider, ITunablePeriphera
         if (name.Contains("Keyboard", StringComparison.OrdinalIgnoreCase)) return false;
         return name.Contains("Mouse", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Lemokey", StringComparison.OrdinalIgnoreCase)
-            || System.Text.RegularExpressions.Regex.IsMatch(name, @"\bM[1-7]\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            || name.Contains("TurboLink", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("G6 HE", StringComparison.OrdinalIgnoreCase)
+            || System.Text.RegularExpressions.Regex.IsMatch(name, @"\b[MG]\d+\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     private static string? BuildNote(ushort? ver, int? layers, bool hasVia)

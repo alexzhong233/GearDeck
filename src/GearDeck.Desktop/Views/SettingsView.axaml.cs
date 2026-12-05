@@ -133,6 +133,7 @@ public partial class SettingsView : UserControl
         OpenReleasesBtn.Click += OnOpenReleasesClick;
         SyncCloudImagesBtn.Click += OnSyncCloudImagesClick;
         SaveBtn.Click += OnSaveClick;
+        CopyQqGroupBtn.Click += OnCopyQqGroupClick;
         ResetMonitorUncheckBtn.Click += (_, _) =>
         {
             App.Settings.Current.MonitorUncheckAction = "ask";
@@ -438,6 +439,24 @@ public partial class SettingsView : UserControl
         {
             UpdateStatusText.Text = $"无法打开浏览器：{ex.Message}";
         }
+    }
+
+    private async void OnCopyQqGroupClick(object? sender, RoutedEventArgs e)
+    {
+        const string qqGroup = "1138847780";
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard != null)
+            {
+                await clipboard.SetTextAsync(qqGroup);
+                QqGroupHintText.Text = Loc.T($"已复制 QQ 群号：{qqGroup}");
+                return;
+            }
+        }
+        catch { }
+
+        QqGroupHintText.Text = Loc.T("社区交流 · QQ 群：1138847780");
     }
 
     private void RenderUpdateOutcome(UpdateCheckOutcome? outcome)

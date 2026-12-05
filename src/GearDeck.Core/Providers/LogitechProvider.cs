@@ -53,7 +53,7 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
                 string product = HidSafe.ProductName(anyDevice);
                 bool passthrough = pid == 0xC54F;
                 bool knownSleepingReceiver = pid is 0xC54F or 0xC547 or 0xC54D or 0xC539 or 0xC53F or 0xC545 or 0xC548;
-                bool receiver = passthrough || product.Contains("Receiver", StringComparison.OrdinalIgnoreCase) || product.Contains("Lightspeed", StringComparison.OrdinalIgnoreCase);
+                bool receiver = passthrough || knownSleepingReceiver || product.Contains("Receiver", StringComparison.OrdinalIgnoreCase) || product.Contains("Lightspeed", StringComparison.OrdinalIgnoreCase);
                 Diag.Verbose($"Logitech {pid:X4}: shorts={shorts.Count} longs={longs.Count} product={product}");
 
                 var list = (passthrough ? new byte[] { 1 }
@@ -648,7 +648,8 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
         if (f8061 != 0)
         {
             byte connType = idx == 0xFF ? (byte)0 : (byte)1;
-            var maskReply = h.Call(idx, f8061, 1, null, out _)
+            var maskReply = h.Call(idx, f8061, 1, [connType], out _)
+                            ?? h.Call(idx, f8061, 1, null, out _)
                             ?? h.Call(idx, f8061, 0, [connType], out _);
             var parsedRates = maskReply is { Length: >= 1 } ? ParseExtendedRateBitmask(maskReply[0]) : [];
             if (parsedRates.Count == 0 && maskReply is { Length: >= 2 })
@@ -811,6 +812,11 @@ public sealed class LogitechProvider : ITunablePeripheralProvider
             !finalName.Contains("Logitech", StringComparison.OrdinalIgnoreCase))
         {
             finalName = "Logitech PRO X3 SUPERSTRIKE";
+        }
+        else if ((pid is 0xC09B or 0xC0A0 or 0xC094 || (pid is 0xC54D or 0xC547 && resolvedName != null)) &&
+                 !finalName.Contains("Logitech", StringComparison.OrdinalIgnoreCase))
+        {
+            finalName = $"Logitech {finalName}";
         }
         var result = (finalName, kind);
         MetaCache[(pid, idx)] = result;

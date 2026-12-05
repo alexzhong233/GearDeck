@@ -144,6 +144,7 @@ public partial class App : Application
             new SinowealthProvider(),
             new RedragonProvider(),
             new OpenMouseProvider(),
+            new KeychronMouseProvider(),
             new ViaKeyboardProvider(),
             new GamepadBatteryProvider(),
             new BluetoothBatteryProvider(),

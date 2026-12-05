@@ -210,6 +210,14 @@
                                     <SelectableTextBlock x:Name="ReleaseNotesText" Classes="meta" />
                                 </StackPanel>
                             </Border>
+                            <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="社区交流 · QQ 群：1138847780" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="QqGroupHintText" Classes="meta" Text="欢迎加入 QQ 群反馈设备适配需求与使用问题" />
+                                </StackPanel>
+                                <Button x:Name="CopyQqGroupBtn" Grid.Column="1" Content="复制群号" VerticalAlignment="Center" />
+                            </Grid>
                         </StackPanel>
                     </Border>
 

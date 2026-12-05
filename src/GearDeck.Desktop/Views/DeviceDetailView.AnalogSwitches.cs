@@ -63,7 +63,7 @@ public partial class DeviceDetailView : UserControl
             AnalogIndepBtn.IsVisible = !isKeyboard;
             AnalogVisualBarsPanel.IsVisible = !isKeyboard;
             AnalogPressTestPad.IsVisible = !isKeyboard;
-            AnalogHapSection.IsVisible = !isKeyboard;
+            AnalogHapSection.IsVisible = !isKeyboard && caps.AnalogMaxHaptics > 0;
             AnalogSideSelectorPanel.IsVisible = !isKeyboard && _analogIndependent;
 
             if (isKeyboard)

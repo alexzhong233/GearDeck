@@ -1,6 +1,14 @@
 {
   "version": 1,
   "entries": [
+    { "vid": "046d", "pid": "c09b", "brand": "Logitech", "model": "Logitech G PRO X SUPERLIGHT 2", "kind": "Mouse", "transport": "USB", "protocol": "hidpp20" },
+    { "vid": "046d", "pid": "c54d", "brand": "Logitech", "model": "Logitech G PRO X SUPERLIGHT 2", "kind": "Mouse", "transport": "2.4G", "protocol": "hidpp20" },
+    { "vid": "046d", "pid": "c0a0", "brand": "Logitech", "model": "Logitech G PRO X SUPERLIGHT 2 DEX", "kind": "Mouse", "transport": "USB", "protocol": "hidpp20" },
+    { "vid": "046d", "pid": "c094", "brand": "Logitech", "model": "Logitech G PRO X SUPERLIGHT", "kind": "Mouse", "transport": "USB", "protocol": "hidpp20" },
+    { "vid": "046d", "pid": "c547", "brand": "Logitech", "model": "Logitech G PRO X SUPERLIGHT", "kind": "Mouse", "transport": "2.4G", "protocol": "hidpp20" },
+    { "vid": "046d", "pid": "c0a9", "brand": "Logitech", "model": "Logitech PRO X3 SUPERSTRIKE", "kind": "Mouse", "transport": "USB", "protocol": "hidpp20" },
+    { "vid": "046d", "pid": "c54f", "brand": "Logitech", "model": "Logitech PRO X3 SUPERSTRIKE", "kind": "Mouse", "transport": "2.4G", "protocol": "hidpp20" },
+
     { "vid": "3710", "pid": "3414", "brand": "Pulsar", "model": "Pulsar X2V2 Wireless", "kind": "Mouse", "transport": "2.4G", "protocol": "openmouse" },
     { "vid": "3710", "pid": "3415", "brand": "Pulsar", "model": "Pulsar X2V2 Wireless (Wired)", "kind": "Mouse", "transport": "USB", "protocol": "openmouse" },
     { "vid": "3710", "pid": "3416", "brand": "Pulsar", "model": "Pulsar X2H Wireless", "kind": "Mouse", "transport": "2.4G", "protocol": "openmouse" },
@@ -97,7 +105,9 @@
     { "vid": "3434", "pid": "0b10", "brand": "Keychron", "model": "Keychron Q1 HE", "kind": "Keyboard", "transport": "2.4G", "protocol": "via" },
     { "vid": "3434", "pid": "0e20", "brand": "Keychron", "model": "Keychron K2 HE", "kind": "Keyboard", "transport": "2.4G", "protocol": "via" },
     { "vid": "3434", "pid": "d030", "brand": "Keychron", "model": "Keychron Link 2.4G Dongle", "kind": "Keyboard", "transport": "2.4G", "protocol": "via" },
+    { "vid": "3434", "pid": "d05a", "brand": "Keychron", "model": "Keychron TurboLink 8K", "kind": "Mouse", "transport": "2.4G", "protocol": "keychron_8k" },
     { "vid": "3434", "pid": "d060", "brand": "Keychron", "model": "Keychron M6 Wireless", "kind": "Mouse", "transport": "2.4G", "protocol": "compx" },
+    { "vid": "3434", "pid": "d09d", "brand": "Keychron", "model": "Keychron G6 HE 8K", "kind": "Mouse", "transport": "USB", "protocol": "keychron_8k" },
 
     { "vid": "3151", "pid": "5020", "brand": "MonsGeek", "model": "MonsGeek M1 V3 HE", "kind": "Keyboard", "transport": "2.4G", "protocol": "via" },
     { "vid": "3151", "pid": "5022", "brand": "MonsGeek", "model": "MonsGeek FUN60 HE", "kind": "Keyboard", "transport": "2.4G", "protocol": "via" },

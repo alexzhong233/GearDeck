@@ -27,6 +27,9 @@ public class DeviceRegistryTests
 
     [Theory]
     [InlineData(0x046D, 0xC0A9, 0xC54F)]
+    [InlineData(0x046D, 0xC09B, 0xC54D)]
+    [InlineData(0x046D, 0xC0A0, 0xC54D)]
+    [InlineData(0x046D, 0xC094, 0xC547)]
     [InlineData(0x1532, 0x00C0, 0x00C1)]
     [InlineData(0x0E8D, 0x0880, 0x0703)]
     [InlineData(0x36A7, 0xA857, 0xA856)]
@@ -35,6 +38,7 @@ public class DeviceRegistryTests
     [InlineData(0x3554, 0xF522, 0xF523)]
     [InlineData(0x258A, 0x002E, 0x002F)]
     [InlineData(0x1915, 0x0814, 0x0801)]
+    [InlineData(0x3434, 0xD09D, 0xD05A)]
     public void DeviceUnifier_DelegatesPairsAndFlagsToDeviceRegistry(ushort vid, ushort wiredPid, ushort wirelessPid)
     {
         Assert.True(DeviceRegistry.IsKnownTransportPair(vid, wiredPid, vid, wirelessPid));

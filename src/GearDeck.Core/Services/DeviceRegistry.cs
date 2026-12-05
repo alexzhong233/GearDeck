@@ -18,6 +18,9 @@ public static class DeviceRegistry
     [
         // Logitech
         new(0x046D, 0xC0A9, 0xC54F), // PRO X3 SUPERSTRIKE (USB vs LIGHTSPEED 2.4G)
+        new(0x046D, 0xC09B, 0xC54D), // PRO X SUPERLIGHT 2 (GPW3, USB vs LIGHTSPEED 2.4G)
+        new(0x046D, 0xC0A0, 0xC54D), // PRO X SUPERLIGHT 2 DEX (GPW3 鹰眼, USB vs LIGHTSPEED 2.4G)
+        new(0x046D, 0xC094, 0xC547), // PRO X SUPERLIGHT (GPW2, USB vs LIGHTSPEED 2.4G)
 
         // Razer
         new(0x1532, 0x00C0, 0x00C1), // Viper V3 Pro
@@ -95,6 +98,9 @@ public static class DeviceRegistry
         // WLmouse
         new(0x36A7, 0xA857, 0xA856), // WLmouse Beast X V2 8K (USB vs 8K Receiver)
         new(0x36A7, 0xA861, 0xA860), // WLmouse Beast G 8K (USB vs 8K Receiver)
+
+        // Keychron
+        new(0x3434, 0xD09D, 0xD05A), // Keychron G6 HE 8K (USB vs TurboLink 8K Dock)
     ];
 
     public static readonly IReadOnlyList<CrossVidDualModePair> CrossVidDualModePairs =

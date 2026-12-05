@@ -137,9 +137,37 @@
       "openMouseSlug": "logitech-mx-ergo-s.png"
     },
     {
+      "id": "logi_gpx_superlight_2",
+      "name": "Logitech G PRO X SUPERLIGHT 2",
+      "vidPid": "046d:c09b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png"
+    },
+    {
+      "id": "logi_gpx_superlight_2_dongle",
+      "name": "Logitech G PRO X SUPERLIGHT 2 (LIGHTSPEED)",
+      "vidPid": "046d:c54d",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png"
+    },
+    {
+      "id": "logi_gpx_superlight_2_dex",
+      "name": "Logitech G PRO X SUPERLIGHT 2 DEX",
+      "vidPid": "046d:c0a0",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png"
+    },
+    {
       "id": "logi_gpx_superlight",
       "name": "Logitech G PRO X Superlight",
       "vidPid": "046d:c094",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png"
+    },
+    {
+      "id": "logi_gpx_superlight_dongle",
+      "name": "Logitech G PRO X Superlight (LIGHTSPEED)",
+      "vidPid": "046d:c547",
       "preset": "logitech_gpx",
       "openMouseSlug": "logitech-pro-x-superlight-2c.png"
     },
@@ -646,6 +674,28 @@
       "nameRegex": "\\ba950\\b",
       "preset": "fallback_mouse",
       "openMouseSlug": "dareu-a950-pro-mg.png"
+    },
+    {
+      "id": "keychron_g6_he_wired",
+      "name": "Keychron G6 HE 8K",
+      "vidPid": "3434:d09d",
+      "kind": "Mouse",
+      "directUrl": "https://launcher.keychron.com/static/device/875876509/image/01a0cc49-036c-7548-a27d-f494665d7dfc.png"
+    },
+    {
+      "id": "keychron_g6_he_turbolink",
+      "name": "Keychron G6 HE 8K (TurboLink 8K)",
+      "vidPid": "3434:d05a",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "directUrl": "https://launcher.keychron.com/static/device/875876442/image/01a08946-704c-709d-a8bc-57681c5beb8a.png"
+    },
+    {
+      "id": "keychron_g6_he_name",
+      "name": "Keychron G6 HE 8K",
+      "nameRegex": "\\bkeychron\\b.*\\bg6\\s*he\\b|\\bturbolink\\s*8k\\b",
+      "kind": "Mouse",
+      "directUrl": "https://launcher.keychron.com/static/device/875876509/image/01a0cc49-036c-7548-a27d-f494665d7dfc.png"
     },
     {
       "id": "keychron_m6_name",
