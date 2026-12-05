@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v2.7.0] - 2026-12-05
+
+- **渴创 Keychron G6 HE 8K & TurboLink 8K 底座原生适配**：新增 `KeychronMouseProvider`（`0xFFC1` 私有 64B 协议），支持 `3434:D09D`（USB）与 `3434:D05A`（TurboLink 8K 底座）双模自动归一、真实电量读取、MagOptic 光磁微动切换（全局/左键/右键光学或磁轴）、12 档触发行程与 11 档对称 RT、5 档独立 X/Y DPI（最高 50000）、分离式 `125–8000 Hz` 回报率、11 档 LOD（`0.7–1.7 mm`）、20000 FPS 竞技模式、防抖/休眠/板载配置槽位，以及有线/无线均可跨接口控制的底座灯效与充电指示灯开关，并接入 `launcher.keychron.com` 官网驱动与产品图库。
+- **罗技 GPW3（PRO X SUPERLIGHT 2 / DEX）与 GPW2 支持完善**：补全 `046D:C09B/C0A0 ↔ C54D`（GPW3 / 鹰眼 DEX）与 `046D:C094 ↔ C547`（GPW2）双模归一注册及设备目录/外观图规则，增强接收器休眠识别并优化 `0x8061` 按有线/无线连接类型读取高回报率位图（`125–8000 Hz`）。
+- **社区交流入口**：在设置页「在线更新」卡片与中英文 README 新增 QQ 交流群 `1138847780` 及一键复制群号按钮。
+
 ## [v2.6.1] - 2026-12-04
 
 - **Windows 任务栏贴片全屏检测加固**：兼容带 `WS_CAPTION` / `WS_THICKFRAME` / 最大化标志及 1～2px 边界误差的无边框全屏游戏，接入 `SHQueryUserNotificationState` 覆盖独占 D3D 与拉伸分辨率全屏，支持多屏焦点切至副屏与游戏内叠加层时的 Z-Order 穿透检测，并为桌面悬浮模式同步补齐全屏隐藏与 `WM_DISPLAYCHANGE` 响应。
