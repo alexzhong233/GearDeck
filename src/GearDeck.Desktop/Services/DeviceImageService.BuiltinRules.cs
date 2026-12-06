@@ -33,6 +33,7 @@ public static partial class DeviceImageService
         new("cloud_pulsar_x2", "Pulsar X2 V2 / X2H Series (OpenMouse)", "Pulsar", "usb:3710:;usb:25a7:;pulsar;x2v2;x2h;xlite", "https://img.openmouse.app/pulsar-x2-v2.png", false),
         new("cloud_egg_xm2", "Endgame Gear XM2 8K / WE (OpenMouse)", "Endgame Gear", "usb:3367:;endgame;xm2;op1", "https://img.openmouse.app/endgame-gear-xm2-8k.png", false),
         new("cloud_finalmouse_ulx", "Finalmouse ULX Series (OpenMouse)", "Finalmouse", "usb:361d:;finalmouse;ulx;starlight", "https://img.openmouse.app/finalmouse-ulx.png", false),
+        new("cloud_rapoo_vt2_rt_master_v2", "Rapoo VT2 RT MASTER V2 (Official)", "Rapoo", "usb:24ae:4b21;usb:24ae:1b21;usb:24ae:145a;usb:24ae:4b20;usb:24ae:1b20;vt2 rt master;vt2 rt;雷柏", "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png", false),
         new("cloud_rog_harpe", "ASUS ROG Harpe Ace / 鼠标 (Piper)", "ROG", "usb:0b05:1ace;usb:0b05:;rog;harpe;keris", $"{PiperSvgBaseUrl}asus-rog-harpe-wireless.svg", true),
         new("cloud_rog_scope_98", "ROG 游侠 2 RX 98 无线键盘", "ROG", "usb:0b05:1b7a;usb:0b05:1b78;游侠;scope", "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png", false),
         new("cloud_rog_falchion", "ROG 魔导士 Ace HFX 75", "ROG", "usb:0b05:1c7d;魔导士;falchion", "https://dlcdnwebimgs.asus.com/gain/21597AB2-8BDD-4E12-83EC-45C6B2DC9B03/w717/h525/fwebp", false),

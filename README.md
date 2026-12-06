@@ -103,7 +103,7 @@
 | Sinowealth（中颖 8051） | `0x258A` 白名单游戏鼠（Glorious Model O/D 有线、Delux M800DB 等） | ✅ `0x30` 协议 + 按键宏绑定 | ✅ 已实现 |
 | Redragon 红龙 | `0x04D9` 白名单（M908 Impact / M711 Cobra，5 档板载切换） | ✅ 15 组 256B `0xF3` 宏直写 | ✅ 已实现 |
 | 雷蛇 Razer | 91B Feature（class `07`/`02`，Viper V3 Pro `35000 DPI`/步进 1、按键重映射严格 `tid=0x10` 含底面 DPI 键、非对称 LOD） | ⚙️ 仅支持软件宏 & 单键重映射 | ✅ 已验证 |
-| 万灵 / 兰族 / Endgame / Ninjutso / Finalmouse / 雷柏 | CompX 65B（WLmouse Beast X V2/G `42000 DPI` / 国内网页驱动 `chn.wlmouse.com/gg`；Lamzu Orcus `PAW3955` `50000 DPI`/1-DPI/5 档 LOD 与 `T1 0x8B` 配对识别）/ EggWe / Ninjutso / Finalmouse / Rapoo | ✅ CompX Page4（4 槽板载宏） | ✅ 已验证 |
+| 万灵 / 兰族 / Endgame / Ninjutso / Finalmouse / 雷柏 | CompX 65B（WLmouse Beast X V2/G `42000 DPI` / 国内网页驱动 `chn.wlmouse.com/gg`；Lamzu Orcus `PAW3955` `50000 DPI`/1-DPI/5 档 LOD 与 `T1 0x8B` 配对识别）/ EggWe / Ninjutso / Finalmouse / 雷柏 VT9 Pro & **A-Hub 2.0（`VT2 RT MASTER V2` `24AE:4B21/1B21/145A`、`VT2 RT V2` `24AE:4B20/1B20` 及 V2 MAX 系列：`Report 0x06`/`0x08`/`0x07`、`LM20RT` 磁感微动 RT/振动触感、8K 回报率、11 档 LOD、6 档性能模式、直线/波纹/玻璃追踪与 8 槽位板载配置，支持跳转 `hub.rapoo.cn`）** | ✅ CompX Page4（4 槽板载宏） | ✅ 已验证 |
 | ATK / VXE / VGN | CompX `0x08` + BITMOUSE 64B `0x72`（接收器型号持久化） | ⚙️ 仅支持软件宏 | ✅ 已验证 |
 | 迈从 MCHOSE / 怒喵 Angry Miao | MCHOSE V2/V3 与 Airoha RACE（AM Infinity `.97` 鼠标灯效 `NV 24586`/`12467` 与接收器备用电池仓显示） | ✅ Airoha RACE `type=8` 板载宏（AM Infinity `.97`） | ✅ 已验证 |
 | 名龙星球 MLOONG / LEOBOG | MLOONG 64B & `0x08`；LEOBOG `Hi98C Pro` 有线/无线调参与改键（含 Mac → Win 一键映射） | ⚙️ 仅支持软件宏 | ✅ 已验证 |

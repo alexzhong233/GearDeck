@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- **雷柏 Rapoo A-Hub 2.0 & VT2 RT MASTER V2 原生适配**：新增 `RapooAhubProtocol`（`Report 0x06`/`0x08`/`0x07` 跨平台协议，自动兼容旧款 VT9 Pro），完整支持 **VT2 RT MASTER V2**（有线 `24AE:4B21` / Nano `1B21` / **VPR8 RT MASTER 8K 无线接收器 `145A`**）、`VT2 RT V2` 及 V2 MAX 系列；无线接收器通过 `0xA5 0xA3` 自动识别已配对鼠标真实型号并双模归一，通过 `0xA5 0xAA` 毫秒级读取真实电量。
+- **LM20RT 磁感微动与全参数调校**：支持左右主键独立/联动 `1–10` 档触发行程、Rapid Trigger 开关与 `1–10` 档灵敏度、`0–10` 档按压/释放振动触感及 3 种触感类型；支持 8 组板载配置、7 档 X/Y 独立 DPI（最高 `60000` 步进 `10`）、`125–8000 Hz` 回报率、6 档传感器性能模式、11 档 LOD（`0.7–1.7 mm`）、玻璃追踪、按键扫描率（`1000–8000 Hz`）、RF 模式/信号增强、低电提示灯与板载按键重映射，并接入 `hub.rapoo.cn` 网页驱动与官方产品图。
+- **设备卡片品牌展示与 RT 提示优化**：将 OpenMouse 多品牌设备卡片副标题由固定 `OpenMouse` 改为实际品牌名（如 `Rapoo · 在线`），并将「按键 & RT」卡片的 RT 与触感范围提示改为随设备上限动态显示。
+
 ## [v2.7.0] - 2026-12-05
 
 - **渴创 Keychron G6 HE 8K & TurboLink 8K 底座原生适配**：新增 `KeychronMouseProvider`（`0xFFC1` 私有 64B 协议），支持 `3434:D09D`（USB）与 `3434:D05A`（TurboLink 8K 底座）双模自动归一、真实电量读取、MagOptic 光磁微动切换（全局/左键/右键光学或磁轴）、12 档触发行程与 11 档对称 RT、5 档独立 X/Y DPI（最高 50000）、分离式 `125–8000 Hz` 回报率、11 档 LOD（`0.7–1.7 mm`）、20000 FPS 竞技模式、防抖/休眠/板载配置槽位，以及有线/无线均可跨接口控制的底座灯效与充电指示灯开关，并接入 `launcher.keychron.com` 官网驱动与产品图库。

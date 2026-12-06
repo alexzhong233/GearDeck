@@ -100,8 +100,11 @@ public static class RapooProtocol
         _ => null,
     };
 
-    public static (int Level, bool Charging)? QueryBattery(List<HidDevice> ifaces)
+    public static (int Level, bool Charging)? QueryBattery(List<HidDevice> ifaces, ushort pid = 0)
     {
+        if (RapooAhubProtocol.IsAhubDevice(ifaces))
+            return RapooAhubProtocol.QueryBattery(ifaces, pid);
+
         // 1. 先查 0xFF00:0x000E 命令 0xAA（可返回充电状态）
         if (TryQueryBattery0xBA(ifaces) is { } baHit)
             return baHit;
@@ -120,6 +123,9 @@ public static class RapooProtocol
 
     public static DeviceTuningCapabilities QueryCapabilities(string deviceId, ushort pid, List<HidDevice> ifaces, string? modelName)
     {
+        if (RapooAhubProtocol.IsAhubDevice(ifaces))
+            return RapooAhubProtocol.QueryCapabilities(deviceId, pid, ifaces, modelName);
+
         var caps = new DeviceTuningCapabilities { DeviceId = deviceId };
         if (!TryOpenConfigPair(ifaces, out var ch, out var raw))
         {
@@ -205,6 +211,9 @@ public static class RapooProtocol
 
     public static DeviceTuningResult ApplySettings(string deviceId, ushort pid, List<HidDevice> ifaces, string? modelName, DeviceTuningUpdate update)
     {
+        if (RapooAhubProtocol.IsAhubDevice(ifaces))
+            return RapooAhubProtocol.ApplySettings(deviceId, pid, ifaces, modelName, update);
+
         if (!TryOpenConfigPair(ifaces, out var ch, out var raw))
             return new DeviceTuningResult(false, "无法打开 Rapoo 配置通道。");
 

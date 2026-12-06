@@ -106,6 +106,12 @@ public partial class DeviceDetailView : UserControl
                 : $"当前触发点 {active.Actuation}/{maxAct}（1 次短按 — {maxAct} 次长按）";
 
             int maxRt = Math.Clamp(caps.AnalogMaxRapidTrigger, 3, 25);
+            AnalogRtDescText.Text = isKeyboard
+                ? $"全局 Rapid Trigger 灵敏度（0.1 — {maxRt / 10.0:0.0} mm）"
+                : $"1 快 — {maxRt} 慢（动态抬起重置行程）";
+            AnalogHapDescText.Text = caps.SupportsAnalogHapticsSwitch
+                ? $"0 关闭 — {Math.Max(1, caps.AnalogMaxHaptics)}% 无极振动反馈"
+                : $"0 关闭 — {Math.Clamp(caps.AnalogMaxHaptics, 1, 10)} 最大触觉反馈";
             SetActiveButton(AnalogRtOffBtn, !active.RapidTriggerEnabled);
             SetActiveButton(AnalogRtOnBtn, active.RapidTriggerEnabled);
             AnalogRtPanel.Children.Clear();

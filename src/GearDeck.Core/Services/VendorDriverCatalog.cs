@@ -189,7 +189,7 @@ public static class VendorDriverCatalog
     private static readonly WebDriverInfo Ds5DongleWeb = new("ds5dongle", "打开 DS5Dongle 项目主页", "https://github.com/awalol/DS5Dongle");
     private static readonly WebDriverInfo NinjutsoWeb = new("ninjutso", "打开 Ninjutso NinjaForce", "https://ninjaforce.co");
     private static readonly WebDriverInfo FinalmouseWeb = new("finalmouse", "打开 Finalmouse XPANEL", "https://xpanel.finalmouse.com");
-    private static readonly WebDriverInfo RapooWeb = new("rapoo", "打开雷柏官方驱动页", "https://www.rapoo.cn/downloadcenter");
+    private static readonly WebDriverInfo RapooWeb = new("rapoo", "打开雷柏 A-Hub 网页驱动", "https://hub.rapoo.cn/");
     private static readonly WebDriverInfo WootingWeb = new("wooting", "打开 Wootility 网页驱动", "https://wootility.io");
     private static readonly WebDriverInfo ViaWeb = new("via", "打开 VIA 网页改键", "https://usevia.app");
     private static readonly WebDriverInfo MonsGeekWeb = new("monsgeek", "打开 MonsGeek 网页驱动", "https://web.monsgeek.com");
@@ -260,7 +260,7 @@ public static class VendorDriverCatalog
         if (vid == 0x3367 || id.StartsWith("egg:") || name.Contains("endgame"))
             return new VendorDriverLinks(EndgameGearLocal, null);
 
-        if (id.StartsWith("rapoo:") || name.Contains("rapoo"))
+        if (id.StartsWith("rapoo:") || name.Contains("rapoo") || name.Contains("雷柏"))
             return new VendorDriverLinks(null, RapooWeb);
 
         if (id.StartsWith("ninjutso:") || name.Contains("ninjutso") || name.Contains("sora"))

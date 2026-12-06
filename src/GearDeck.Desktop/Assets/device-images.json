@@ -936,6 +936,41 @@
       "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png"
     },
     {
+      "id": "rapoo_vt2_rt_master_v2_wired",
+      "name": "Rapoo VT2 RT MASTER V2",
+      "vidPid": "24ae:4b21",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_master_v2_wireless",
+      "name": "Rapoo VT2 RT MASTER V2",
+      "vidPid": "24ae:1b21",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_master_v2_vpr8",
+      "name": "Rapoo VT2 RT MASTER V2 (VPR8 8K)",
+      "vidPid": "24ae:145a",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_v2_name",
+      "name": "Rapoo VT2 RT MASTER V2 / VT2 RT V2",
+      "vid": "24ae",
+      "nameRegex": "vt2\\s*rt",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png"
+    },
+    {
       "id": "fallback_mouse",
       "name": "通用竞技鼠标",
       "kind": "Mouse",

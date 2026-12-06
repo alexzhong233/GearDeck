@@ -56,9 +56,22 @@ public sealed class OpenMouseProvider : IPeripheralProvider, ITunablePeripheralP
                 continue;
 
             string brand = !string.IsNullOrWhiteSpace(cat?.Brand) ? cat.Brand : meta.Brand;
-            string modelName = !string.IsNullOrWhiteSpace(cat?.Model)
-                ? cat.Model
-                : (!string.IsNullOrWhiteSpace(rawName) ? rawName.Trim() : $"{brand} {vid:X4}:{pid:X4}");
+            ushort effectivePid = (vid == RapooProtocol.RapooVid && RapooAhubProtocol.IsAhubDevice(ifaces))
+                ? (RapooAhubProtocol.QueryPairedMousePid(ifaces, pid) ?? pid)
+                : pid;
+            DeviceCatalogEntry? pairedCat = null;
+            if (effectivePid != pid)
+                DeviceCatalogService.TryLookup(vid, effectivePid, out pairedCat);
+            string? ahubModelName = (vid == RapooProtocol.RapooVid && RapooAhubProtocol.IsAhubDevice(ifaces))
+                ? RapooAhubProtocol.TryLookupModelName(effectivePid)
+                : null;
+            string modelName = !string.IsNullOrWhiteSpace(pairedCat?.Model)
+                ? pairedCat!.Model
+                : (!string.IsNullOrWhiteSpace(ahubModelName)
+                    ? $"Rapoo {ahubModelName}"
+                    : (!string.IsNullOrWhiteSpace(cat?.Model)
+                        ? cat!.Model
+                        : (!string.IsNullOrWhiteSpace(rawName) ? rawName.Trim() : $"{brand} {vid:X4}:{pid:X4}")));
 
             string transport = InferTransport(cat, rawName, modelName, vid, pid);
             bool isWired = string.Equals(transport, "USB", StringComparison.OrdinalIgnoreCase);
@@ -73,7 +86,7 @@ public sealed class OpenMouseProvider : IPeripheralProvider, ITunablePeripheralP
                 ProductId = pid,
                 Name = modelName,
                 Kind = cat?.ParsedKind ?? DeviceKind.Mouse,
-                Provider = ProviderName,
+                Provider = brand,
                 Connected = true,
                 IsSleeping = sleeping,
                 Transport = transport,
@@ -192,7 +205,7 @@ public sealed class OpenMouseProvider : IPeripheralProvider, ITunablePeripheralP
 
         return brand switch
         {
-            "Rapoo" => text.Contains("rapoo") || text.Contains("雷柏") || text.Contains("vt9") || text.Contains("vt1") || text.Contains("vt3"),
+            "Rapoo" => text.Contains("rapoo") || text.Contains("雷柏") || text.Contains("vt9") || text.Contains("vt1") || text.Contains("vt2") || text.Contains("vt3") || text.Contains("vt7") || text.Contains("vt8") || text.Contains("vt0"),
             "Ninjutso" => text.Contains("ninjutso") || text.Contains("sora") || text.Contains("ten "),
             "Pulsar" => text.Contains("pulsar") || text.Contains("x2") || text.Contains("xlite") || text.Contains("feinmann"),
             _ => text.Contains(brand, StringComparison.OrdinalIgnoreCase),
@@ -218,7 +231,9 @@ public sealed class OpenMouseProvider : IPeripheralProvider, ITunablePeripheralP
         }
         else if (vid == RapooProtocol.RapooVid)
         {
-            if (RapooProtocol.QueryBattery(ifaces) is { } rapooHit)
+            if (RapooAhubProtocol.IsAhubDevice(ifaces))
+                return RapooAhubProtocol.QueryBattery(ifaces, pid);
+            if (RapooProtocol.QueryBattery(ifaces, pid) is { } rapooHit)
                 return rapooHit;
         }
 
@@ -301,7 +316,8 @@ public sealed class OpenMouseProvider : IPeripheralProvider, ITunablePeripheralP
     {
         if (cat != null && !string.IsNullOrWhiteSpace(cat.Transport))
             return cat.Transport;
-        if (vid == RapooProtocol.RapooVid && pid == 0x4405) return "USB";
+        if (vid == RapooProtocol.RapooVid)
+            return RapooAhubProtocol.IsWiredPid(pid) ? "USB" : "2.4G";
         string combined = $"{rawName} {modelName}";
         if (combined.Contains("Wired", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("有线", StringComparison.Ordinal) ||

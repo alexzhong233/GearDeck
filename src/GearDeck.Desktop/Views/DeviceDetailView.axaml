@@ -491,7 +491,7 @@
                                     <Grid ColumnDefinitions="*,Auto">
                                         <StackPanel>
                                             <TextBlock Text="Rapid Trigger" FontSize="14" FontWeight="SemiBold" />
-                                            <TextBlock Text="1 快 — 5 慢（动态抬起重置行程）" Classes="subtle" />
+                                            <TextBlock x:Name="AnalogRtDescText" Text="1 快 — 5 慢（动态抬起重置行程）" Classes="subtle" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
                                             <Button x:Name="AnalogRtOffBtn" Content="关" MinWidth="54" />
@@ -504,7 +504,7 @@
                                 <StackPanel x:Name="AnalogHapSection" Spacing="8">
                                     <StackPanel>
                                         <TextBlock Text="点击触感 / 反馈" FontSize="14" FontWeight="SemiBold" />
-                                        <TextBlock Text="0 关闭 — 5 最大反馈（部分型号支持 0-100 无极调节）"
+                                        <TextBlock x:Name="AnalogHapDescText" Text="0 关闭 — 5 最大反馈（部分型号支持 0-100 无极调节）"
                                                    Classes="subtle" />
                                     </StackPanel>
                                     <WrapPanel x:Name="AnalogHapDiscretePanel" />

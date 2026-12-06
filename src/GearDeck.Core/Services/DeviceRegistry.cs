@@ -101,6 +101,19 @@ public static class DeviceRegistry
 
         // Keychron
         new(0x3434, 0xD09D, 0xD05A), // Keychron G6 HE 8K (USB vs TurboLink 8K Dock)
+
+        // Rapoo
+        new(0x24AE, 0x4B21, 0x1B21), // Rapoo VT2 RT MASTER V2 (USB vs 2.4G)
+        new(0x24AE, 0x4B21, 0x145A), // Rapoo VT2 RT MASTER V2 (USB vs VPR8 RT MASTER 8K Receiver)
+        new(0x24AE, 0x4B20, 0x1B20), // Rapoo VT2 RT V2 (USB vs 2.4G)
+        new(0x24AE, 0x4B20, 0x145A), // Rapoo VT2 RT V2 (USB vs VPR8 RT MASTER 8K Receiver)
+        new(0x24AE, 0x4B09, 0x1B09), // Rapoo VT2 MAX V2 (USB vs 2.4G)
+        new(0x24AE, 0x4675, 0x1475), // Rapoo VT2 MAX MASTER V2 (USB vs 2.4G)
+        new(0x24AE, 0x4B0A, 0x1B0A), // Rapoo VT1S MAX V2 (USB vs 2.4G)
+        new(0x24AE, 0x4B06, 0x1B06), // Rapoo VT3 MAX V2 (USB vs 2.4G)
+        new(0x24AE, 0x4B05, 0x1B05), // Rapoo VT7 MAX V2 (USB vs 2.4G)
+        new(0x24AE, 0x4B08, 0x1B08), // Rapoo VT9 MAX V2 (USB vs 2.4G)
+        new(0x24AE, 0x4405, 0x1205), // Rapoo VT9 Pro (USB vs 2.4G)
     ];
 
     public static readonly IReadOnlyList<CrossVidDualModePair> CrossVidDualModePairs =
