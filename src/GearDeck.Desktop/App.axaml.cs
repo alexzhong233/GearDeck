@@ -141,6 +141,7 @@ public partial class App : Application
             new MloongProvider(),
             new DarmosharkProvider(),
             new LeobogProvider(),
+            new MelGeekMade90Provider(),
             new SinowealthProvider(),
             new RedragonProvider(),
             new OpenMouseProvider(),

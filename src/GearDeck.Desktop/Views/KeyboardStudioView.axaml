@@ -108,6 +108,8 @@
             <Button x:Name="TabLeobogRgbBtn" Classes="tab" Content="RGB 灯光" IsVisible="False" />
             <Button x:Name="TabLeobogSettingsBtn" Classes="tab" Content="硬件与备份" IsVisible="False" />
             <Button x:Name="TabLeobogDiagBtn" Classes="tab" Content="诊断与日志" IsVisible="False" />
+            <Button x:Name="TabMelGeekKeymapBtn" Classes="tab accent" Content="按键映射 (4层)" IsVisible="False" />
+            <Button x:Name="TabMelGeekRgbBtn" Classes="tab" Content="灯光与 Codex 模式" IsVisible="False" />
         </StackPanel>
 
         <!-- 页签 1：磁轴单键/成组 RT 调校（仅磁轴键盘可见） -->
@@ -354,5 +356,102 @@
 
         <!-- 专用多协议键盘全功能托管区（单层无缝复用统一顶栏与页签栏） -->
         <ContentControl x:Name="LeobogContentHost" Grid.Row="2" IsVisible="False" />
+
+        <!-- MelGeek MADE90 页签 1：4层按键映射（标准 / 媒体 / Codex 模式键值） -->
+        <ScrollViewer x:Name="PanelMelGeekKeymap" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Text="当前层级：" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                <ComboBox x:Name="MgLayerCombo" MinWidth="135" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock x:Name="MgKeymapHintText" Grid.Column="1" Classes="subtle" VerticalAlignment="Center" Margin="12,0"
+                                       Text="点击下方任意按键查看或修改当前层映射（支持标准键、媒体键及 Codex A1~A6 / C1~C7）" />
+                            <Button x:Name="MgSwitchLayerBtn" Grid.Column="2" Classes="pill" Content="切为键盘当前层" VerticalAlignment="Center" />
+                        </Grid>
+                        <ctrl:KeyboardMatrixCanvas x:Name="MgKeymapCanvas" MaxHeight="265" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="MgSelectedKeyText" Text="请在上方点击需要修改的按键" FontSize="14" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0" Text="类型：" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox x:Name="MgTargetTypeCombo" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,0,10,0">
+                                <ComboBoxItem Content="标准按键 (HID)" Tag="hid" />
+                                <ComboBoxItem Content="Codex Micro 按键" Tag="codex" />
+                                <ComboBoxItem Content="多媒体控制" Tag="media" />
+                            </ComboBox>
+                            <TextBlock Grid.Column="2" Text="目标键值：" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox x:Name="MgTargetValueCombo" Grid.Column="3" HorizontalAlignment="Stretch" Margin="0,0,10,0" />
+                            <Button x:Name="MgWriteKeyBtn" Grid.Column="4" Classes="pill accent" Content="写入键盘" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- MelGeek MADE90 页签 2：矩阵 RGB / 顶部氛围灯 / Codex 模式切换 -->
+        <ScrollViewer x:Name="PanelMelGeekRgb" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <StackPanel Spacing="12" Margin="0,0,10,20">
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Text="MADE90 模式与 SuperDock 状态" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock x:Name="MgModeStatusText" Classes="subtle" Text="标准模式与 Codex Micro 模式可软切换（等价 Fn+Num Lock）" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button x:Name="MgStandardModeBtn" Classes="pill" Content="切至标准模式" />
+                                <Button x:Name="MgCodexModeBtn" Classes="pill accent" Content="切至 Codex 模式" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="全键矩阵背光" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <CheckBox x:Name="MgLedPowerChk" Grid.Column="1" Content="开启背光" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*">
+                            <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,8,0">
+                                <TextBlock Text="矩阵灯效模式" FontSize="12" FontWeight="SemiBold" />
+                                <ComboBox x:Name="MgLedModeCombo" HorizontalAlignment="Stretch" />
+                                <TextBlock x:Name="MgLedSpeedText" Text="灯效速度：50%" FontSize="12" FontWeight="SemiBold" />
+                                <Slider x:Name="MgLedSpeedSlider" Maximum="100" Minimum="0" TickFrequency="1" Value="50" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="8" Margin="8,0,0,0">
+                                <TextBlock x:Name="MgLedBrightText" Text="背光亮度：80%" FontSize="12" FontWeight="SemiBold" />
+                                <Slider x:Name="MgLedBrightSlider" Maximum="100" Minimum="0" TickFrequency="1" Value="80" />
+                                <TextBlock Text="快捷颜色（RGB）" FontSize="12" FontWeight="SemiBold" />
+                                <WrapPanel>
+                                    <Button x:Name="MgColorWhiteBtn" Classes="pill" Content="纯白" Margin="0,0,6,4" />
+                                    <Button x:Name="MgColorBlueBtn" Classes="pill" Content="冰蓝" Margin="0,0,6,4" />
+                                    <Button x:Name="MgColorVioletBtn" Classes="pill" Content="紫罗兰" Margin="0,0,6,4" />
+                                    <Button x:Name="MgColorAmberBtn" Classes="pill" Content="琥珀橙" Margin="0,0,6,4" />
+                                    <Button x:Name="MgColorGreenBtn" Classes="pill" Content="翡翠绿" Margin="0,0,0,4" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
+                        <Button x:Name="MgApplyLedBtn" Classes="pill accent" Content="应用矩阵背光" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="顶部外框氛围灯" FontSize="15" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <ComboBox x:Name="MgOutframeModeCombo" Grid.Column="0" HorizontalAlignment="Stretch" Margin="0,0,10,0" />
+                            <Button x:Name="MgApplyOutframeBtn" Grid.Column="1" Classes="pill accent" Content="应用氛围灯" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

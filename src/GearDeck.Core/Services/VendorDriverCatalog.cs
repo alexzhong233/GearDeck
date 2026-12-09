@@ -130,6 +130,15 @@ public static class VendorDriverCatalog
         null,
         "https://www.leobog.com/");
 
+    private static readonly LocalDriverInfo MelGeekLocal = new(
+        "melgeek",
+        "打开 MelGeek Hive 驱动",
+        ["MelGeek Hive", "MelGeek Control Service"],
+        ExpandProgramFiles(true, @"MelGeek\MelGeek Hive\MelGeek Hive.exe"),
+        ["MelGeek Hive"],
+        null,
+        "https://hive.melgeek.com/");
+
     private static readonly LocalDriverInfo SteelSeriesLocal = new(
         "steelseries",
         "打开 SteelSeries GG",
@@ -195,6 +204,7 @@ public static class VendorDriverCatalog
     private static readonly WebDriverInfo MonsGeekWeb = new("monsgeek", "打开 MonsGeek 网页驱动", "https://web.monsgeek.com");
     private static readonly WebDriverInfo DrunkDeerWeb = new("drunkdeer", "打开 DrunkDeer Antler", "https://drunkdeer-antler.com");
     private static readonly WebDriverInfo NuPhyWeb = new("nuphy", "打开 NuPhyIO 网页驱动", "https://nuphy.io");
+    private static readonly WebDriverInfo MelGeekWeb = new("melgeek", "打开 MelGeek Hive 网页驱动", "https://hive.melgeek.com/");
 
     public static VendorDriverLinks Resolve(PeripheralDevice? device)
     {
@@ -302,6 +312,9 @@ public static class VendorDriverCatalog
         if ((vid is 0x258A or 0x3554 && (id.StartsWith("leobog:") || name.Contains("leobog") || name.Contains("hi98"))) ||
             id.StartsWith("leobog:") || prov.Contains("leobog"))
             return new VendorDriverLinks(LeobogLocal, null);
+
+        if ((vid == 0x303A && pid == 0x8360) || id.StartsWith("melgeek:") || prov.Contains("melgeek") || name.Contains("made90"))
+            return new VendorDriverLinks(MelGeekLocal, MelGeekWeb);
 
         if (name.Contains("scyrox"))
             return new VendorDriverLinks(null, ScyroxWeb);

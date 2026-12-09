@@ -11,7 +11,8 @@ public class KeyboardStudioAndToolboxTests
     public void KeyboardLayoutCatalog_ProvidesSixCompleteGenericLayoutsAndAccurateMagneticDetection()
     {
         var all = KeyboardLayoutCatalog.All;
-        Assert.Equal(6, all.Count);
+        Assert.Equal(7, all.Count);
+        Assert.Equal(97, KeyboardLayoutCatalog.MelGeekMade90.Keys.Count);
         Assert.Equal(101, KeyboardLayoutCatalog.Ansi98.Keys.Count);
         Assert.Equal("ansi_98", KeyboardLayoutCatalog.Ansi98.LayoutId);
         Assert.DoesNotContain("LEOBOG", KeyboardLayoutCatalog.Ansi98.DisplayName, StringComparison.OrdinalIgnoreCase);

@@ -107,9 +107,38 @@ public partial class KeymapOverlayWindow : Window
         }
 
         Views.LeobogHi98View.TryGetKeymapOverlaySnapshot(targetId, out var leobogSnap);
+        string? overlayLayerName = leobogSnap?.LayerName;
+        IReadOnlyDictionary<string, string>? overlayLabels = leobogSnap?.Labels;
+        IReadOnlyCollection<string>? overlayCustomized = leobogSnap?.CustomizedKeyIds;
+
+        if (overlayLabels == null && GearDeck.Core.Providers.MelGeekMade90Provider.TryGetCachedSnapshot(targetId, out var mgSnap) && mgSnap != null)
+        {
+            byte layerIdx = mgSnap.ActiveLayer;
+            if (mgSnap.Layers.TryGetValue(layerIdx, out var mgKeys))
+            {
+                var lbls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var cust = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var k in layout.Keys)
+                {
+                    if (k.MatrixIndex is { } mIdx && mIdx >= 0 && mIdx < mgKeys.Length)
+                    {
+                        var b = mgKeys[mIdx];
+                        lbls[k.Id] = b.FormatLabel();
+                        if (b.IsCodexKey || b.IsMediaKey || (layerIdx == 0 && b.IsStandardHidKey && b.Code != k.HidUsage))
+                            cust.Add(k.Id);
+                    }
+                }
+                overlayLabels = lbls;
+                overlayCustomized = cust;
+                overlayLayerName = layerIdx < GearDeck.Core.Providers.MelGeekMade90Protocol.LayerNames.Length
+                    ? GearDeck.Core.Providers.MelGeekMade90Protocol.LayerNames[layerIdx]
+                    : $"Layer {layerIdx}";
+            }
+        }
+
         OverlayCanvas.SetLayout(layout);
-        if (leobogSnap != null)
-            OverlayCanvas.SetKeymapOverlay(leobogSnap.Labels, leobogSnap.CustomizedKeyIds, dirtyBadge: "改键");
+        if (overlayLabels != null)
+            OverlayCanvas.SetKeymapOverlay(overlayLabels, overlayCustomized, dirtyBadge: "改键");
         else
             OverlayCanvas.SetKeymapOverlay(null);
         OverlayCanvas.SetMagneticProfile(profile);
@@ -119,8 +148,8 @@ public partial class KeymapOverlayWindow : Window
         OverlayTitleText.Text = $"{devLabel} · {(_showKeymapMode ? "键位速查" : $"磁轴方案：{profile!.Name}")}";
         OverlaySubtitleText.Text = isMagnetic && !_showKeymapMode
             ? "展示当前磁轴成组 RT 分区与单键触发行程（拖动空白区可移动 · 按 Esc 关闭）"
-            : leobogSnap != null
-                ? $"展示当前层（{leobogSnap.LayerName}）实际生效键位与已自定义改键（拖动空白区可移动 · 按 Esc 关闭）"
+            : overlayLabels != null
+                ? $"展示当前层（{overlayLayerName}）实际生效键位与已自定义改键（拖动空白区可移动 · 按 Esc 关闭）"
                 : "展示当前键盘物理配列与键位分布（拖动空白区可移动 · 按 Esc 关闭）";
         ToggleModeBtn.Content = _showKeymapMode ? "切换磁轴 RT 视图" : "切换键位视图";
 

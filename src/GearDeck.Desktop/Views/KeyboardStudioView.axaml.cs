@@ -24,6 +24,7 @@ public partial class KeyboardStudioView : UserControl
 {
     private readonly string _deviceId;
     private readonly bool _isLeobog;
+    private readonly bool _isMelGeek;
     private readonly CounterStrafeAnalyzer _strafeAnalyzer = new();
     private KeyboardStudioCapabilities? _studioCaps;
     private KeyboardLayoutDescriptor _layout = KeyboardLayoutCatalog.Ansi75;
@@ -41,6 +42,7 @@ public partial class KeyboardStudioView : UserControl
     {
         _deviceId = deviceId;
         _isLeobog = _deviceId.StartsWith("leobog:", StringComparison.OrdinalIgnoreCase);
+        _isMelGeek = _deviceId.StartsWith("melgeek:", StringComparison.OrdinalIgnoreCase);
         InitializeComponent();
 
         LayoutCombo.ItemsSource = KeyboardLayoutCatalog.All;
@@ -75,6 +77,7 @@ public partial class KeyboardStudioView : UserControl
 
         WireMagneticRtEvents();
         WireHardwareAndPowerSaveEvents();
+        WireMelGeekEvents();
 
         StudioCanvas.SelectionChanged += OnCanvasSelectionChanged;
         KeyDown += OnStudioKeyDown;
@@ -94,17 +97,22 @@ public partial class KeyboardStudioView : UserControl
         {
             if (_isLeobog)
                 _layout = KeyboardLayoutCatalog.Ansi98;
+            else if (_isMelGeek)
+                _layout = KeyboardLayoutCatalog.MelGeekMade90;
             else if (settings.PreferredKeyboardLayoutByDevice.TryGetValue(_deviceId, out string? savedLayoutId))
                 _layout = KeyboardLayoutCatalog.GetById(savedLayoutId);
             else
                 _layout = KeyboardLayoutCatalog.ResolveDefaultLayout(dev);
 
             LayoutCombo.SelectedItem = _layout;
-            LayoutCombo.IsVisible = !_isLeobog;
-            LayoutCombo.IsEnabled = !_isLeobog;
+            bool lockLayout = _isLeobog || _isMelGeek;
+            LayoutCombo.IsVisible = !lockLayout;
+            LayoutCombo.IsEnabled = !lockLayout;
             ToolTip.SetTip(LayoutCombo, _isLeobog
                 ? "当前设备采用 101 键 98% 硬件矩阵"
-                : "切换用于显示与分组选取的物理键盘配列");
+                : _isMelGeek
+                    ? "当前设备采用 MADE90 97 键硬件矩阵"
+                    : "切换用于显示与分组选取的物理键盘配列");
             StudioCanvas.SetLayout(_layout);
             KeymapPreviewCanvas.SetLayout(_layout);
             KeymapPreviewCanvas.SetDisplayMode(KeyboardMatrixDisplayMode.Keymap);
@@ -161,10 +169,22 @@ public partial class KeyboardStudioView : UserControl
             return;
         }
 
+        if (_isMelGeek)
+        {
+            await InitializeMelGeekAsync(dev);
+            if (Loc.IsEnglish)
+                Loc.ApplyToTree(this);
+            return;
+        }
+
         TabLeobogKeymapBtn.IsVisible = false;
         TabLeobogRgbBtn.IsVisible = false;
         TabLeobogSettingsBtn.IsVisible = false;
         TabLeobogDiagBtn.IsVisible = false;
+        TabMelGeekKeymapBtn.IsVisible = false;
+        TabMelGeekRgbBtn.IsVisible = false;
+        PanelMelGeekKeymap.IsVisible = false;
+        PanelMelGeekRgb.IsVisible = false;
         LeobogContentHost.IsVisible = false;
         WriteModeBadge.IsVisible = false;
 
@@ -271,9 +291,27 @@ public partial class KeyboardStudioView : UserControl
             return;
         }
 
+        if (_isMelGeek)
+        {
+            string activeTab = tab is "melgeek-rgb" or "hardware" ? tab : "melgeek-keymap";
+            _melGeekActiveTab = activeTab;
+            LeobogContentHost.IsVisible = false;
+            PanelMagnetic.IsVisible = false;
+            PanelMelGeekKeymap.IsVisible = activeTab == "melgeek-keymap";
+            PanelMelGeekRgb.IsVisible = activeTab == "melgeek-rgb";
+            PanelHardware.IsVisible = activeTab == "hardware";
+
+            SetTabAccent(TabMelGeekKeymapBtn, activeTab == "melgeek-keymap");
+            SetTabAccent(TabMelGeekRgbBtn, activeTab == "melgeek-rgb");
+            SetTabAccent(TabHardwareBtn, activeTab == "hardware");
+            return;
+        }
+
         if (!_hasMagnetic && tab == "magnetic")
             tab = "hardware";
 
+        PanelMelGeekKeymap.IsVisible = false;
+        PanelMelGeekRgb.IsVisible = false;
         LeobogContentHost.IsVisible = false;
         PanelMagnetic.IsVisible = _hasMagnetic && tab == "magnetic";
         PanelHardware.IsVisible = tab == "hardware";
