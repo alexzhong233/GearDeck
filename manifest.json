@@ -1,0 +1,1003 @@
+{
+  "version": 11,
+  "syncedCount": 114,
+  "failureCount": 17,
+  "rules": [
+    {
+      "id": "logi_pro_x3_superstrike_name",
+      "name": "Logitech PRO X3 SUPERSTRIKE",
+      "vid": "046d",
+      "nameRegex": "superstrike.*x\\s*3|x\\s*3.*superstrike",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x3-superstrike.png",
+      "assetFile": "images/91e412de549571c9.png"
+    },
+    {
+      "id": "logi_pro_x2_superstrike_name",
+      "name": "Logitech PRO X2 SUPERSTRIKE",
+      "vid": "046d",
+      "nameRegex": "superstrike",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x2-superstrike.png",
+      "assetFile": "images/4ad4f7808b708b4c.png"
+    },
+    {
+      "id": "logi_pro_x3_superstrike",
+      "name": "Logitech PRO X3 SUPERSTRIKE",
+      "vidPid": "046d:c54f",
+      "sharedReceiver": true,
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x3-superstrike.png",
+      "assetFile": "images/91e412de549571c9.png"
+    },
+    {
+      "id": "logi_pro_x3_superstrike_wired",
+      "name": "Logitech PRO X3 SUPERSTRIKE (Wired)",
+      "vidPid": "046d:c0a9",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x3-superstrike.png",
+      "assetFile": "images/91e412de549571c9.png"
+    },
+    {
+      "id": "logi_superlight_name",
+      "name": "Logitech G PRO X Superlight",
+      "vid": "046d",
+      "nameRegex": "superlight|\\bpro\\s*x\\s*wireless\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png",
+      "assetFile": "images/50446de86d3abbfe.png"
+    },
+    {
+      "id": "logi_gpro2_name",
+      "name": "Logitech G PRO 2",
+      "vid": "046d",
+      "nameRegex": "\\bg\\s*pro\\s*2\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-g-pro-2.png",
+      "assetFile": "images/a41595ca03efe433.png"
+    },
+    {
+      "id": "logi_g502x_plus_name",
+      "name": "Logitech G502 X Plus",
+      "vid": "046d",
+      "nameRegex": "g502\\s*x\\s*plus",
+      "preset": "logitech_g502",
+      "openMouseSlug": "logitech-g502-x-plus.png",
+      "assetFile": "images/fda147f58e95232c.png"
+    },
+    {
+      "id": "logi_g502x_name",
+      "name": "Logitech G502 X",
+      "vid": "046d",
+      "nameRegex": "g502\\s*x",
+      "preset": "logitech_g502",
+      "openMouseSlug": "logitech-g502-x.png",
+      "assetFile": "images/d0eb89c462e69572.png"
+    },
+    {
+      "id": "logi_g502_name",
+      "name": "Logitech G502",
+      "vid": "046d",
+      "nameRegex": "\\bg502\\b",
+      "preset": "logitech_g502",
+      "openMouseSlug": "logitech-g502.png",
+      "assetFile": "images/8ec7d941d1e81d6f.png"
+    },
+    {
+      "id": "logi_g305_name",
+      "name": "Logitech G304 / G305",
+      "vid": "046d",
+      "nameRegex": "\\bg30[45]\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-g305.png",
+      "assetFile": "images/17a9b42b5ec79776.png"
+    },
+    {
+      "id": "logi_g309_name",
+      "name": "Logitech G309",
+      "vid": "046d",
+      "nameRegex": "\\bg309\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-g309.png",
+      "assetFile": "images/d023a43379ce0f79.png"
+    },
+    {
+      "id": "logi_g703_name",
+      "name": "Logitech G703",
+      "vid": "046d",
+      "nameRegex": "\\bg703\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-g703.png",
+      "assetFile": "images/18f572bddb9a4114.png"
+    },
+    {
+      "id": "logi_g903_name",
+      "name": "Logitech G903",
+      "vid": "046d",
+      "nameRegex": "\\bg903\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-g903.png",
+      "assetFile": "images/5a87c12ec3a01d9f.png"
+    },
+    {
+      "id": "logi_mx_master_3s_name",
+      "name": "Logitech MX Master 3S",
+      "vid": "046d",
+      "nameRegex": "\\bmx\\s*master\\s*3s\\b",
+      "preset": "logitech_g502",
+      "openMouseSlug": "logitech-mx-master-3s.png",
+      "assetFile": "images/da540d45e743a45e.png"
+    },
+    {
+      "id": "logi_mx_anywhere_3_name",
+      "name": "Logitech MX Anywhere 3",
+      "vid": "046d",
+      "nameRegex": "\\bmx\\s*anywhere\\s*3\\b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-mx-anywhere-3.png",
+      "assetFile": "images/e12a06523d6cefb1.png"
+    },
+    {
+      "id": "logi_mx_ergo_name",
+      "name": "Logitech MX Ergo",
+      "vid": "046d",
+      "nameRegex": "\\bmx\\s*ergo\\b",
+      "preset": "logitech_g502",
+      "openMouseSlug": "logitech-mx-ergo-s.png",
+      "assetFile": "images/ec18cbd8fae60c26.png"
+    },
+    {
+      "id": "logi_gpx_superlight_2",
+      "name": "Logitech G PRO X SUPERLIGHT 2",
+      "vidPid": "046d:c09b",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png",
+      "assetFile": "images/50446de86d3abbfe.png"
+    },
+    {
+      "id": "logi_gpx_superlight_2_dongle",
+      "name": "Logitech G PRO X SUPERLIGHT 2 (LIGHTSPEED)",
+      "vidPid": "046d:c54d",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png",
+      "assetFile": "images/50446de86d3abbfe.png"
+    },
+    {
+      "id": "logi_gpx_superlight_2_dex",
+      "name": "Logitech G PRO X SUPERLIGHT 2 DEX",
+      "vidPid": "046d:c0a0",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png",
+      "assetFile": "images/50446de86d3abbfe.png"
+    },
+    {
+      "id": "logi_gpx_superlight",
+      "name": "Logitech G PRO X Superlight",
+      "vidPid": "046d:c094",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png",
+      "assetFile": "images/50446de86d3abbfe.png"
+    },
+    {
+      "id": "logi_gpx_superlight_dongle",
+      "name": "Logitech G PRO X Superlight (LIGHTSPEED)",
+      "vidPid": "046d:c547",
+      "preset": "logitech_gpx",
+      "openMouseSlug": "logitech-pro-x-superlight-2c.png",
+      "assetFile": "images/50446de86d3abbfe.png"
+    },
+    {
+      "id": "logi_g502",
+      "name": "Logitech G502 / G502 X",
+      "vidPid": "046d:c08b",
+      "preset": "logitech_g502",
+      "openMouseSlug": "logitech-g502-x-plus.png",
+      "assetFile": "images/fda147f58e95232c.png"
+    },
+    {
+      "id": "razer_viper_v4_name",
+      "name": "Razer Viper V4 Pro",
+      "vid": "1532",
+      "nameRegex": "\\bviper\\s*v4\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-viper-v4-pro.png",
+      "assetFile": "images/2ff0e5470d9a762d.png"
+    },
+    {
+      "id": "razer_viper_v3_hs_name",
+      "name": "Razer Viper V3 HyperSpeed",
+      "vid": "1532",
+      "nameRegex": "\\bviper\\s*v3\\s*hyperspeed\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-viper-v3-hyperspeed.png",
+      "assetFile": "images/c3e3eb7be48ea49a.png"
+    },
+    {
+      "id": "razer_viper_v3_pro",
+      "name": "Razer Viper V3 Pro",
+      "vidPid": "1532:00c1",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-viper-v3-pro.png",
+      "assetFile": "images/65d514a546b0cd62.png"
+    },
+    {
+      "id": "razer_viper_v3_pro_wired",
+      "name": "Razer Viper V3 Pro Wired",
+      "vidPid": "1532:00c0",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-viper-v3-pro.png",
+      "assetFile": "images/65d514a546b0cd62.png"
+    },
+    {
+      "id": "razer_viper_v2_name",
+      "name": "Razer Viper V2 Pro",
+      "vid": "1532",
+      "nameRegex": "\\bviper\\s*v2\\s*pro\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-viper-v2-pro.png",
+      "assetFile": "images/0f624b193afc6501.png"
+    },
+    {
+      "id": "razer_viper_mini_name",
+      "name": "Razer Viper Mini",
+      "vid": "1532",
+      "nameRegex": "\\bviper\\s*mini\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-viper-mini.webp",
+      "assetFile": "images/16762f2174e640c0.png"
+    },
+    {
+      "id": "razer_deathadder_v4_name",
+      "name": "Razer DeathAdder V4 Pro",
+      "vid": "1532",
+      "nameRegex": "\\bdeathadder\\s*v4\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-deathadder-v4-pro.png",
+      "assetFile": "images/d838c296abb59642.png"
+    },
+    {
+      "id": "razer_deathadder_v3_hs_name",
+      "name": "Razer DeathAdder V3 HyperSpeed",
+      "vid": "1532",
+      "nameRegex": "\\bdeathadder\\s*v3\\s*hyperspeed\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-deathadder-v3-hyperspeed.png",
+      "assetFile": "images/25773f5220825bb2.png"
+    },
+    {
+      "id": "razer_deathadder_v3_name",
+      "name": "Razer DeathAdder V3 Pro",
+      "vid": "1532",
+      "nameRegex": "\\bdeathadder\\s*v3\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-deathadder-v3.png",
+      "assetFile": "images/3ac88b16d825536d.png"
+    },
+    {
+      "id": "razer_deathadder_v2_name",
+      "name": "Razer DeathAdder V2",
+      "vid": "1532",
+      "nameRegex": "\\bdeathadder\\s*(?:v2|essential)\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-deathadder-v2.png",
+      "assetFile": "images/b5e1da2f292a3aaf.png"
+    },
+    {
+      "id": "razer_cobra_name",
+      "name": "Razer Cobra",
+      "vid": "1532",
+      "nameRegex": "\\bcobra\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-cobra.webp",
+      "assetFile": "images/c8d9eb5fe6a2dee4.png"
+    },
+    {
+      "id": "razer_orochi_v2_name",
+      "name": "Razer Orochi V2",
+      "vid": "1532",
+      "nameRegex": "\\borochi\\s*v2\\b",
+      "preset": "razer_viper_v3_pro",
+      "openMouseSlug": "razer-orochi-v2.png",
+      "assetFile": "images/cd7cba88b560bc46.png"
+    },
+    {
+      "id": "am_infinity_97",
+      "name": "Angry Miao AM Infinity .97",
+      "vidPid": "0e8d:0703",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/assets/device_am35_a-3df1ebac.png",
+      "assetFile": "images/31b03e9eb6d2520c.png"
+    },
+    {
+      "id": "am_infinity_97_wired",
+      "name": "Angry Miao AM Infinity .97 (Wired)",
+      "vidPid": "0e8d:0880",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/assets/device_am35_a-3df1ebac.png",
+      "assetFile": "images/31b03e9eb6d2520c.png"
+    },
+    {
+      "id": "am_infinity_97_alt",
+      "name": "Angry Miao AM Infinity .97",
+      "vidPid": "35a1:0035",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/assets/device_am35_a-3df1ebac.png",
+      "assetFile": "images/31b03e9eb6d2520c.png"
+    },
+    {
+      "id": "am_infinity_100r2_dongle",
+      "name": "Angry Miao AM INFINITY .100R2",
+      "vidPid": "0e8d:0704",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/am30r2-mouse.png",
+      "assetFile": "images/2ac8769bd7ebb69b.png"
+    },
+    {
+      "id": "am_infinity_100r2_wired",
+      "name": "Angry Miao AM INFINITY .100R2 (Wired)",
+      "vidPid": "0e8d:0881",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/am30r2-mouse.png",
+      "assetFile": "images/2ac8769bd7ebb69b.png"
+    },
+    {
+      "id": "am_infinity_am30_dongle",
+      "name": "Angry Miao AM Infinity Mouse",
+      "vidPid": "3151:5007",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/am30-mouse.png",
+      "assetFile": "images/3ba3cf3feb599103.png"
+    },
+    {
+      "id": "am_infinity_am30_wired",
+      "name": "Angry Miao AM Infinity Mouse (Wired)",
+      "vidPid": "3151:402a",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/am30-mouse.png",
+      "assetFile": "images/3ba3cf3feb599103.png"
+    },
+    {
+      "id": "am_infinity_wired",
+      "name": "Angry Miao AM Infinity (Wired)",
+      "vidPid": "3151:3010",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/am30-mouse.png",
+      "assetFile": "images/3ba3cf3feb599103.png"
+    },
+    {
+      "id": "wlmouse_beast_x_v2",
+      "name": "WLmouse Beast X V2 8K",
+      "vid": "36a7",
+      "nameRegex": "beast\\s*x\\s*v2",
+      "preset": "wlmouse_beast_x_v2",
+      "cloudUrl": "https://www.wlmouse.com/cdn/shop/files/9ed5786037e96b6a3eb76ee579be7e4c.png",
+      "assetFile": "images/aebddb97cda4f3ff.png"
+    },
+    {
+      "id": "wlmouse_beast_max_name",
+      "name": "WLmouse Beast Max",
+      "vid": "36a7",
+      "nameRegex": "\\bbeast\\s*max\\b",
+      "preset": "wlmouse_beast_x_v2",
+      "openMouseSlug": "wlmouse-beast-max.png",
+      "assetFile": "images/cdecc4119eed7da9.png"
+    },
+    {
+      "id": "wlmouse_beast_g_name",
+      "name": "WLmouse Beast G 8K",
+      "vid": "36a7",
+      "nameRegex": "\\bbeast\\s*g\\b",
+      "preset": "wlmouse_beast_g",
+      "openMouseSlug": "wlmouse-beast-g.png",
+      "assetFile": "images/84af11df811f22ae.png"
+    },
+    {
+      "id": "wlmouse_sword_x_name",
+      "name": "WLmouse Sword X",
+      "vid": "36a7",
+      "nameRegex": "\\bsword\\s*x\\b",
+      "preset": "wlmouse_beast_x_v2",
+      "openMouseSlug": "wlmouse-sword-x.png",
+      "assetFile": "images/ac717c6127cc7d77.png"
+    },
+    {
+      "id": "wlmouse_beast_x_v2_pid",
+      "name": "WLmouse Beast X V2 8K",
+      "vidPid": "36a7:a856",
+      "sharedReceiver": true,
+      "preset": "wlmouse_beast_x_v2",
+      "cloudUrl": "https://www.wlmouse.com/cdn/shop/files/9ed5786037e96b6a3eb76ee579be7e4c.png",
+      "assetFile": "images/aebddb97cda4f3ff.png"
+    },
+    {
+      "id": "wlmouse_beast_x_v2_wired_pid",
+      "name": "WLmouse Beast X V2 8K (Wired)",
+      "vidPid": "36a7:a857",
+      "preset": "wlmouse_beast_x_v2",
+      "cloudUrl": "https://www.wlmouse.com/cdn/shop/files/9ed5786037e96b6a3eb76ee579be7e4c.png",
+      "assetFile": "images/aebddb97cda4f3ff.png"
+    },
+    {
+      "id": "wlmouse_beast_g_pid",
+      "name": "WLmouse Beast G 8K",
+      "vidPid": "36a7:a860",
+      "sharedReceiver": true,
+      "preset": "wlmouse_beast_g",
+      "openMouseSlug": "wlmouse-beast-g.png",
+      "assetFile": "images/84af11df811f22ae.png"
+    },
+    {
+      "id": "wlmouse_beast_g_wired_pid",
+      "name": "WLmouse Beast G 8K (Wired)",
+      "vidPid": "36a7:a861",
+      "preset": "wlmouse_beast_g",
+      "openMouseSlug": "wlmouse-beast-g.png",
+      "assetFile": "images/84af11df811f22ae.png"
+    },
+    {
+      "id": "teevolution_terra_pro_wired",
+      "name": "Teevolution Terra Pro (Wired)",
+      "vidPid": "3554:f522",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "teevolution-terra-pro.png",
+      "assetFile": "images/34215790c60ac17f.png"
+    },
+    {
+      "id": "teevolution_terra_pro_2g4",
+      "name": "Teevolution Terra Pro",
+      "vidPid": "3554:f523",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "teevolution-terra-pro.png",
+      "assetFile": "images/34215790c60ac17f.png"
+    },
+    {
+      "id": "vancer_gretxa_wired",
+      "name": "Vancer Gretxa 惊雷鲨 (Wired)",
+      "vidPid": "258a:002e",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://yuki.gg/cdn/shop/products/Gretxa-White_TOP.jpg?v=1635568665&width=1428",
+      "assetFile": "images/812f6985fbce9bdc.png"
+    },
+    {
+      "id": "vancer_gretxa_2g4",
+      "name": "Vancer Gretxa 惊雷鲨",
+      "vidPid": "258a:002f",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://yuki.gg/cdn/shop/products/Gretxa-White_TOP.jpg?v=1635568665&width=1428",
+      "assetFile": "images/812f6985fbce9bdc.png"
+    },
+    {
+      "id": "dualsense_edge",
+      "name": "DualSense Edge",
+      "vidPid": "054c:0df2",
+      "kind": "Controller",
+      "preset": "fallback_controller",
+      "cloudUrl": "https://gmedia.playstation.com/is/image/SIEPDC/dualsense-edge-listing-thumb-01-en-23aug22?fmt=png-alpha&wid=512",
+      "assetFile": "images/1d68174d5dc7ad3d.png"
+    },
+    {
+      "id": "ds5dongle",
+      "name": "DS5Dongle (DualSense)",
+      "vidPid": "054c:0ce6",
+      "kind": "Controller",
+      "preset": "fallback_controller",
+      "cloudUrl": "https://gmedia.playstation.com/is/image/SIEPDC/dualsense-controller-product-thumbnail-01-en-14sep21?fmt=png-alpha&wid=512",
+      "assetFile": "images/5a4676609ce4f0d4.png"
+    },
+    {
+      "id": "lamzu_orcus_pid",
+      "name": "Lamzu Orcus 8K 兰族冥神",
+      "vidPid": "37b0:0042",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://www.lamzu.net/Config/ORCUS/Device_1.png",
+      "assetFile": "images/92b8ef003b88e095.png"
+    },
+    {
+      "id": "lamzu_orcus_name",
+      "name": "Lamzu Orcus 8K 兰族冥神",
+      "vid": "37b0",
+      "nameRegex": "\\borcus\\b|冥神",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://www.lamzu.net/Config/ORCUS/Device_1.png",
+      "assetFile": "images/92b8ef003b88e095.png"
+    },
+    {
+      "id": "lamzu_inca_name",
+      "name": "Lamzu Inca 8K",
+      "vid": "37b0",
+      "nameRegex": "\\binca\\b",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://lamzu.com/cdn/shop/files/3_44a7403b-e6a7-419c-9910-a7679e7315fd.png",
+      "assetFile": "images/01cc062180ef39a6.png"
+    },
+    {
+      "id": "lamzu_maya_x_name",
+      "name": "Lamzu Maya X",
+      "nameRegex": "\\bmaya\\s*x\\b",
+      "preset": "lamzu_maya_symm",
+      "openMouseSlug": "lamzu-maya-x.png",
+      "assetFile": "images/77a3163ac2633bed.png"
+    },
+    {
+      "id": "lamzu_ergo_kw",
+      "name": "Lamzu 高背工学家族 (Inca/Thorn/Paro)",
+      "vid": "37b0",
+      "preset": "lamzu_inca_ergo",
+      "cloudUrl": "https://lamzu.com/cdn/shop/files/3_44a7403b-e6a7-419c-9910-a7679e7315fd.png",
+      "assetFile": "images/01cc062180ef39a6.png"
+    },
+    {
+      "id": "lamzu_symm_family",
+      "name": "Lamzu 对称家族 (Maya/Atlantis)",
+      "vid": "373e",
+      "preset": "lamzu_maya_symm",
+      "openMouseSlug": "lamzu-maya-x.png",
+      "assetFile": "images/77a3163ac2633bed.png"
+    },
+    {
+      "id": "pulsar_family",
+      "name": "Pulsar X2 / Xlite / Feinmann 家族",
+      "vid": "3710",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "pulsar-x2-v2.png",
+      "assetFile": "images/49ea9050116c1a8f.png"
+    },
+    {
+      "id": "pulsar_legacy_kw",
+      "name": "Pulsar X2 / Xlite",
+      "keywords": [
+        "pulsar",
+        "x2v2",
+        "x2h",
+        "xlite",
+        "feinmann",
+        "tenz"
+      ],
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "pulsar-x2-v2.png",
+      "assetFile": "images/49ea9050116c1a8f.png"
+    },
+    {
+      "id": "egg_op1we_name",
+      "name": "Endgame Gear OP1we",
+      "vid": "3367",
+      "nameRegex": "op1we",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "endgame-gear-op1we.png",
+      "assetFile": "images/35005c07e19012e1.png"
+    },
+    {
+      "id": "egg_op1_name",
+      "name": "Endgame Gear OP1",
+      "vid": "3367",
+      "nameRegex": "\\bop1\\b",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "endgame-gear-op1-8k.png",
+      "assetFile": "images/cf38e2f04295673b.png"
+    },
+    {
+      "id": "egg_xm2w_name",
+      "name": "Endgame Gear XM2w",
+      "vid": "3367",
+      "nameRegex": "\\bxm2w",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "endgame-gear-xm2w.png",
+      "assetFile": "images/17945b96a8bb1551.png"
+    },
+    {
+      "id": "egg_family",
+      "name": "Endgame Gear XM2 / OP1 家族",
+      "vid": "3367",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "endgame-gear-xm2-8k.png",
+      "assetFile": "images/e572434706265867.png"
+    },
+    {
+      "id": "finalmouse_slx_name",
+      "name": "Finalmouse Starlight X",
+      "vid": "361d",
+      "nameRegex": "starlight|\\bslx\\b",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "finalmouse-slx.png",
+      "assetFile": "images/500942305cc5a0fa.png"
+    },
+    {
+      "id": "finalmouse_family",
+      "name": "Finalmouse UltralightX / Starlight",
+      "vid": "361d",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "finalmouse-ulx.png",
+      "assetFile": "images/2d06980f4bea5085.png"
+    },
+    {
+      "id": "ninjutso_sora_v3_name",
+      "name": "Ninjutso Sora V3",
+      "nameRegex": "sora\\s*v3",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "ninjutso-sora-v3.png",
+      "assetFile": "images/aff9493e9b02c29e.png"
+    },
+    {
+      "id": "ninjutso_ten_name",
+      "name": "Ninjutso TEN / TEN AIR",
+      "nameRegex": "ninjutso.*\\bten\\b|\\bten\\s*air\\b",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "ninjutso-ten.png",
+      "assetFile": "images/799b6458924bf28a.png"
+    },
+    {
+      "id": "ninjutso_sora_kw",
+      "name": "Ninjutso Sora 系列",
+      "keywords": [
+        "ninjutso",
+        "sora"
+      ],
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "ninjutso-sora-v2.png",
+      "assetFile": "images/30b2cae0f500a84b.png"
+    },
+    {
+      "id": "atk_f1_name",
+      "name": "ATK F1 V2 Ultra",
+      "nameRegex": "\\batk\\s*f1\\b",
+      "preset": "atk_blazing_sky",
+      "openMouseSlug": "atk-f1-v2-ultra-max.png",
+      "assetFile": "images/93114ab62a4871f1.png"
+    },
+    {
+      "id": "vgn_f2_name",
+      "name": "VGN Dragonfly F2",
+      "nameRegex": "\\bdragonfly\\s*f2\\b",
+      "preset": "atk_blazing_sky",
+      "openMouseSlug": "vgn-dragonfly-f2.png",
+      "assetFile": "images/b282fa6bc7e4f776.png"
+    },
+    {
+      "id": "vxe_r1_name",
+      "name": "VXE R1 Series",
+      "nameRegex": "\\bvxe\\s+r1\\b",
+      "preset": "atk_blazing_sky",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/OpenMouse-Project/openmouse@main/public/devices/vxe-r1-se.png",
+      "assetFile": "images/500e386bd801f16c.png"
+    },
+    {
+      "id": "attackshark_r5_name",
+      "name": "Attack Shark R5 Ultra",
+      "nameRegex": "\\br5\\s*ultra\\b",
+      "preset": "fallback_mouse",
+      "openMouseSlug": "attackshark-r5-ultra.png",
+      "assetFile": "images/7686eee7233e999e.png"
+    },
+    {
+      "id": "delux_m800_name",
+      "name": "Delux M800",
+      "nameRegex": "\\bdelux\\b.*\\bm800|\\bm800\\s*(?:mini|pro)?\\b",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/OpenMouse-Project/openmouse@main/public/devices/delux-m800-mini.png",
+      "assetFile": "images/e2692858012e3e91.png"
+    },
+    {
+      "id": "keychron_g6_he_wired",
+      "name": "Keychron G6 HE 8K",
+      "vidPid": "3434:d09d",
+      "kind": "Mouse",
+      "directUrl": "https://launcher.keychron.com/static/device/875876509/image/01a0cc49-036c-7548-a27d-f494665d7dfc.png"
+    },
+    {
+      "id": "keychron_g6_he_turbolink",
+      "name": "Keychron G6 HE 8K (TurboLink 8K)",
+      "vidPid": "3434:d05a",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "directUrl": "https://launcher.keychron.com/static/device/875876442/image/01a08946-704c-709d-a8bc-57681c5beb8a.png"
+    },
+    {
+      "id": "keychron_g6_he_name",
+      "name": "Keychron G6 HE 8K",
+      "nameRegex": "\\bkeychron\\b.*\\bg6\\s*he\\b|\\bturbolink\\s*8k\\b",
+      "kind": "Mouse",
+      "directUrl": "https://launcher.keychron.com/static/device/875876509/image/01a0cc49-036c-7548-a27d-f494665d7dfc.png"
+    },
+    {
+      "id": "rog_harpe_ace_name",
+      "name": "ASUS ROG Harpe Ace",
+      "vid": "0b05",
+      "nameRegex": "harpe\\s*ace",
+      "kind": "Mouse",
+      "preset": "rog_mouse",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/OpenMouse-Project/openmouse@main/public/devices/asus-rog-harpe-ace-aim-lab.png",
+      "assetFile": "images/62384cc83fcfdd78.png"
+    },
+    {
+      "id": "aula_kunlun_l5_dongle",
+      "name": "AULA 昆仑 L5 Ultra",
+      "vidPid": "38a6:2f1a",
+      "preset": "aula_kunlun_l5",
+      "cloudUrl": "https://cdn2.aulacn.com/storage/20261015/UGa1792055906WIAjQC.jpg",
+      "assetFile": "images/15309bdfb5832391.png"
+    },
+    {
+      "id": "aula_kunlun_l5_wired",
+      "name": "AULA 昆仑 L5 Ultra (Wired)",
+      "vidPid": "38a6:2f0c",
+      "preset": "aula_kunlun_l5",
+      "cloudUrl": "https://cdn2.aulacn.com/storage/20261015/UGa1792055906WIAjQC.jpg",
+      "assetFile": "images/15309bdfb5832391.png"
+    },
+    {
+      "id": "rog_scope_2_rx_98",
+      "name": "ROG 游侠 2 RX 98 无线",
+      "vidPid": "0b05:1b7a",
+      "preset": "rog_scope_98",
+      "cloudUrl": "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png",
+      "assetFile": "images/12898bddb9daafea.png"
+    },
+    {
+      "id": "rog_scope_2_rx_98_wired",
+      "name": "ROG 游侠 2 RX 98 无线 (Wired)",
+      "vidPid": "0b05:1b78",
+      "preset": "rog_scope_98",
+      "cloudUrl": "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png",
+      "assetFile": "images/12898bddb9daafea.png"
+    },
+    {
+      "id": "rog_falchion_ace_hfx",
+      "name": "ROG 魔导士 Ace HFX 75",
+      "vidPid": "0b05:1c7d",
+      "preset": "rog_falchion_75he",
+      "cloudUrl": "https://dlcdnwebimgs.asus.com/gain/21597AB2-8BDD-4E12-83EC-45C6B2DC9B03/w717/h525/fwebp",
+      "assetFile": "images/2181ba419b047a95.png"
+    },
+    {
+      "id": "rog_delta_ii",
+      "name": "ROG Delta II",
+      "vidPid": "0b05:1afa",
+      "preset": "rog_delta_ii",
+      "cloudUrl": "https://press.asus.com/assets/w_640,h_640/b15882bc-d8fe-4638-98ea-01c66296de9b/A701_2400x2400_1.png",
+      "assetFile": "images/9c5fd4e00d12e33b.png"
+    },
+    {
+      "id": "sony_inzone_buds",
+      "name": "Sony INZONE Buds",
+      "vidPid": "054c:0ec2",
+      "preset": "sony_inzone_buds",
+      "cloudUrl": "https://helpguide.sony.net/mdr/2977/v1/en/contents/image/i0010_wfg700n.png",
+      "assetFile": "images/664679e4328c9610.png"
+    },
+    {
+      "id": "flydigi_cd2_dock",
+      "name": "飞智充电底座 CD2",
+      "vidPid": "37d7:6001",
+      "preset": "flydigi_cd2_dock",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex5.png",
+      "assetFile": "images/6eabf505a8e55852.png"
+    },
+    {
+      "id": "flydigi_apex5",
+      "name": "飞智八爪鱼 5",
+      "vidPid": "37d7:2501",
+      "preset": "flydigi_apex5",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex5.png",
+      "assetFile": "images/6eabf505a8e55852.png"
+    },
+    {
+      "id": "flydigi_vader5",
+      "name": "飞智黑武士 5 Pro",
+      "vidPid": "37d7:2401",
+      "preset": "flydigi_apex5",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex5.png",
+      "assetFile": "images/6eabf505a8e55852.png"
+    },
+    {
+      "id": "flydigi_apex6_pro",
+      "name": "飞智八爪鱼 6 / 6 Pro",
+      "vidPid": "37d7:2502",
+      "preset": "flydigi_apex6_pro",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex6-pro.png",
+      "assetFile": "images/c562bc70357d3d50.png"
+    },
+    {
+      "id": "flydigi_apex4_dinput",
+      "name": "飞智八爪鱼 4",
+      "vidPid": "04b4:2412",
+      "preset": "flydigi_apex5",
+      "cloudUrl": "https://cdn.jsdelivr.net/gh/ReynArts/ApexSenseBridge@main/assets/controller-apex4.png",
+      "assetFile": "images/8461c9f49bf9adbe.png"
+    },
+    {
+      "id": "rog_keyboard_family",
+      "name": "ROG 键盘家族",
+      "vid": "0b05",
+      "kind": "Keyboard",
+      "preset": "rog_scope_98",
+      "cloudUrl": "https://press.asus.com/assets/w_640,h_640/172952e2-c635-4e01-b4a0-5634dd55142b/ROG%20Strix%20Scope%20II%2096%20Wireless%2001.png",
+      "assetFile": "images/12898bddb9daafea.png"
+    },
+    {
+      "id": "steelseries_family",
+      "name": "SteelSeries 鼠标家族",
+      "vid": "1038",
+      "kind": "Mouse",
+      "preset": "steelseries_sensei",
+      "piperSvg": "steelseries-sensei310.svg",
+      "assetFile": "images/b47900440967fb70.png"
+    },
+    {
+      "id": "am_family",
+      "name": "Angry Miao 家族",
+      "keywords": [
+        "angry",
+        "infinity",
+        "怒喵"
+      ],
+      "kind": "Mouse",
+      "preset": "am_infinity_97",
+      "cloudUrl": "https://ammaster.angrymiao.com/mouse/assets/device_am35_a-3df1ebac.png",
+      "assetFile": "images/31b03e9eb6d2520c.png"
+    },
+    {
+      "id": "aula_mouse_family",
+      "name": "AULA 狼蛛鼠标家族",
+      "keywords": [
+        "aula",
+        "狼蛛",
+        "昆仑"
+      ],
+      "kind": "Mouse",
+      "preset": "aula_kunlun_l5",
+      "cloudUrl": "https://cdn2.aulacn.com/storage/20261015/UGa1792055906WIAjQC.jpg",
+      "assetFile": "images/15309bdfb5832391.png"
+    },
+    {
+      "id": "lamzu_kw_family",
+      "name": "Lamzu 关键词",
+      "keywords": [
+        "maya",
+        "atlantis"
+      ],
+      "kind": "Mouse",
+      "preset": "lamzu_maya_symm",
+      "openMouseSlug": "lamzu-maya-x.png",
+      "assetFile": "images/77a3163ac2633bed.png"
+    },
+    {
+      "id": "mloong_mx301_pro_pid",
+      "name": "MLOONG MX301 PRO",
+      "vidPid": "a8a5:2255",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hub.mloongplanet.com/old/mx-301.webp",
+      "assetFile": "images/2e0d87e831a4c283.png"
+    },
+    {
+      "id": "mloong_mx301_pro_name",
+      "name": "MLOONG MX301 PRO",
+      "nameRegex": "\\bmx\\s*301\\b",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hub.mloongplanet.com/old/mx-301.webp",
+      "assetFile": "images/2e0d87e831a4c283.png"
+    },
+    {
+      "id": "leobog_hi98c_pro_pid",
+      "name": "LEOBOG Hi98C Pro",
+      "vidPid": "3554:fa09",
+      "kind": "Keyboard",
+      "preset": "fallback_keyboard",
+      "cloudUrl": "https://cdn.shopify.com/s/files/1/0607/1563/0808/files/Leobog-Hi98-hi98c-pro-Wireless-aluminum-trimode-Mechanical-Keyboard-assembled-blue-buy_7c0463f4-af7f-4b5c-8609-63b1f22c1252.png?v=1761868124",
+      "assetFile": "images/897961410ef2cba0.png"
+    },
+    {
+      "id": "leobog_hi98_name",
+      "name": "LEOBOG Hi98 / Hi98C Pro",
+      "nameRegex": "\\bhi\\s*98c?\\b",
+      "kind": "Keyboard",
+      "preset": "fallback_keyboard",
+      "cloudUrl": "https://cdn.shopify.com/s/files/1/0607/1563/0808/files/Leobog-Hi98-hi98c-pro-Wireless-aluminum-trimode-Mechanical-Keyboard-assembled-blue-buy_7c0463f4-af7f-4b5c-8609-63b1f22c1252.png?v=1761868124",
+      "assetFile": "images/897961410ef2cba0.png"
+    },
+    {
+      "id": "darmoshark_air28_name",
+      "name": "Darmoshark AIR28",
+      "nameRegex": "air\\s*28",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png",
+      "assetFile": "images/1b13ffdc5c6921bc.png"
+    },
+    {
+      "id": "darmoshark_air28_wired",
+      "name": "Darmoshark AIR28",
+      "vidPid": "1915:0814",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png",
+      "assetFile": "images/1b13ffdc5c6921bc.png"
+    },
+    {
+      "id": "darmoshark_8kpl_receiver",
+      "name": "Darmoshark AIR28",
+      "vidPid": "1915:0801",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://launcher.keychron.com/static/device/908984067/image/01a1668c-b8f7-7578-95fa-68f1726623d0.png",
+      "assetFile": "images/1b13ffdc5c6921bc.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_master_v2_wired",
+      "name": "Rapoo VT2 RT MASTER V2",
+      "vidPid": "24ae:4b21",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png",
+      "assetFile": "images/fc4e92c228dc5a5b.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_master_v2_wireless",
+      "name": "Rapoo VT2 RT MASTER V2",
+      "vidPid": "24ae:1b21",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png",
+      "assetFile": "images/fc4e92c228dc5a5b.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_master_v2_vpr8",
+      "name": "Rapoo VT2 RT MASTER V2 (VPR8 8K)",
+      "vidPid": "24ae:145a",
+      "sharedReceiver": true,
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png",
+      "assetFile": "images/fc4e92c228dc5a5b.png"
+    },
+    {
+      "id": "rapoo_vt2_rt_v2_name",
+      "name": "Rapoo VT2 RT MASTER V2 / VT2 RT V2",
+      "vid": "24ae",
+      "nameRegex": "vt2\\s*rt",
+      "kind": "Mouse",
+      "preset": "fallback_mouse",
+      "cloudUrl": "https://hid.rapoo.cn/AHUB_WEB/dist/manifests/VT2%20RT%20MASTER%20V2/thumb_First_Light.png",
+      "assetFile": "images/fc4e92c228dc5a5b.png"
+    },
+    {
+      "id": "fallback_mouse",
+      "name": "通用竞技鼠标",
+      "kind": "Mouse",
+      "preset": "fallback_mouse"
+    },
+    {
+      "id": "fallback_keyboard",
+      "name": "通用机械键盘",
+      "kind": "Keyboard",
+      "preset": "fallback_keyboard"
+    },
+    {
+      "id": "fallback_headset",
+      "name": "通用无线耳机",
+      "kind": "Headset",
+      "preset": "fallback_headset"
+    },
+    {
+      "id": "fallback_controller",
+      "name": "通用游戏手柄",
+      "kind": "Controller",
+      "preset": "fallback_controller"
+    }
+  ],
+  "gallery": []
+}
