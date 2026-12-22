@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Text;
 using HidSharp;
 using GearDeck.Core.Hid;
@@ -555,15 +556,16 @@ public sealed class MelGeekMade90Provider : ITunablePeripheralProvider
                 return false;
         }
 
-        var sb = new StringBuilder();
+        using var ms = new MemoryStream();
         for (int i = 0; i < 6; i++)
         {
             var pkt = conn.ReadInputReport(280);
             if (pkt == null) break;
-            var chunk = MelGeekMade90Protocol.ExtractCodexJsonChunk(pkt);
-            if (chunk == null) continue;
-            sb.Append(chunk);
-            if (MelGeekMade90Protocol.TryParseCodexDeviceStatus(sb.ToString(), out battery, out isCharging, out firmwareVersion))
+            var chunk = MelGeekMade90Protocol.ExtractCodexJsonBytes(pkt);
+            if (chunk.IsEmpty) continue;
+            ms.Write(chunk);
+            string json = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+            if (MelGeekMade90Protocol.TryParseCodexDeviceStatus(json, out battery, out isCharging, out firmwareVersion))
                 return true;
         }
         return false;
@@ -592,19 +594,23 @@ public sealed class MelGeekMade90Provider : ITunablePeripheralProvider
                     stream.Write(rep);
 
                 var buf = new byte[64];
-                var sb = new StringBuilder();
+                using var ms = new MemoryStream();
                 for (int i = 0; i < 6; i++)
                 {
                     int read = stream.Read(buf, 0, buf.Length);
                     if (read <= 0) break;
-                    var chunk = MelGeekMade90Protocol.ExtractCodexJsonChunk(buf.AsSpan(0, read));
-                    if (chunk == null) continue;
-                    sb.Append(chunk);
-                    if (MelGeekMade90Protocol.TryParseCodexDeviceStatus(sb.ToString(), out battery, out isCharging, out firmwareVersion))
+                    var chunk = MelGeekMade90Protocol.ExtractCodexJsonBytes(buf.AsSpan(0, read));
+                    if (chunk.IsEmpty) continue;
+                    ms.Write(chunk);
+                    string json = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+                    if (MelGeekMade90Protocol.TryParseCodexDeviceStatus(json, out battery, out isCharging, out firmwareVersion))
                         return true;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Diag.Log($"[MelGeek] Codex status read failed: {ex.Message}");
+            }
         }
         return false;
     }
@@ -725,7 +731,10 @@ public sealed class MelGeekMade90Provider : ITunablePeripheralProvider
                             return frame;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Diag.Log($"[MelGeek] HID exchange failed (mod=0x{expectedMod:X2}, cmd=0x{expectedCmd:X2}): {ex.Message}");
+                }
             }
             return null;
         }
