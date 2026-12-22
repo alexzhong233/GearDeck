@@ -260,15 +260,21 @@ public static class MelGeekMade90Protocol
         return reports;
     }
 
-    public static string? ExtractCodexJsonChunk(ReadOnlySpan<byte> report)
+    public static ReadOnlySpan<byte> ExtractCodexJsonBytes(ReadOnlySpan<byte> report)
     {
         int offset = (!report.IsEmpty && report[0] == CodexReportId) ? 1 : 0;
         if (report.Length - offset < 2 || report[offset] != CodexFrameMarker)
-            return null;
+            return ReadOnlySpan<byte>.Empty;
         int len = report[offset + 1];
         if (len <= 0 || offset + 2 + len > report.Length)
-            return null;
-        return Encoding.UTF8.GetString(report.Slice(offset + 2, len));
+            return ReadOnlySpan<byte>.Empty;
+        return report.Slice(offset + 2, len);
+    }
+
+    public static string? ExtractCodexJsonChunk(ReadOnlySpan<byte> report)
+    {
+        var bytes = ExtractCodexJsonBytes(report);
+        return bytes.IsEmpty ? null : Encoding.UTF8.GetString(bytes);
     }
 
     public static bool TryParseCodexDeviceStatus(string json, out int? battery, out bool isCharging, out string? version)
