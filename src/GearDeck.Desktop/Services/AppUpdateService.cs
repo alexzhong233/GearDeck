@@ -379,7 +379,7 @@ public sealed class AppUpdateService
             throw new InvalidDataException("自定义镜像下载缺少 SHA-256 校验值，已拒绝并回退直连 GitHub。");
 
         if (string.IsNullOrWhiteSpace(expectedSha256))
-            return;
+            throw new InvalidDataException("更新包缺少 SHA-256 校验值，已拒绝安装。");
 
         using var fs = File.OpenRead(path);
         string expectedNormalized = expectedSha256.Trim().ToUpperInvariant();

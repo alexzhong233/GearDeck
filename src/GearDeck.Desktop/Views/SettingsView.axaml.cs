@@ -433,7 +433,12 @@ public partial class SettingsView : UserControl
             string url = App.Updater.LastOutcome?.Release?.HtmlUrl is { Length: > 0 } h
                 ? h
                 : $"https://github.com/{slug}/releases";
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            {
+                UpdateStatusText.Text = "无法打开浏览器：更新链接不是有效的 HTTPS 地址。";
+                return;
+            }
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
