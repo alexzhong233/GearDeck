@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GearDeck — Cross-Platform Peripheral Control &amp; Monitoring</title>
+  <meta name="description" content="Lightweight cross-platform peripheral control center and system monitor for Windows 10/11 and macOS 12+. 24 native HID providers, 0 Ring-0 kernel drivers, built with C# / .NET 8 and Avalonia 11.">
+  <link rel="canonical" href="https://geardeck.alexzhong233.tech">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="GearDeck — Cross-Platform Peripheral Control &amp; Monitoring">
+  <meta property="og:description" content="One lightweight native app for multi-brand wireless mice, keyboards, headsets, controllers, and user-space system metrics. Zero Ring-0 drivers.">
+  <meta property="og:url" content="https://geardeck.alexzhong233.tech">
+  <style>
+    :root {
+      --bg: #070b12;
+      --bg-elevated: #0d1422;
+      --bg-card: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(34, 211, 238, 0.35);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --cyan: #22d3ee;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --max-w: 1120px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(34, 211, 238, 0.13), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 85% 20%, rgba(129, 140, 248, 0.10), transparent 55%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header / Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(7, 11, 18, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+      padding: 8px 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--cyan), var(--indigo));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #070b12;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 800;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.3);
+    }
+
+    nav.links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    nav.links a {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      transition: color 0.15s ease;
+    }
+
+    nav.links a:hover { color: var(--cyan); }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .lang-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .lang-toggle button.active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(129, 140, 248, 0.24));
+      color: #f8fafc;
+      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 80px 0 56px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(34, 211, 238, 0.08);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-bottom: 24px;
+    }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    h1 {
+      font-size: clamp(2.1rem, 4.6vw, 3.6rem);
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+      max-width: 860px;
+      margin: 0 auto 20px;
+      background: linear-gradient(180deg, #f8fafc 30%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: clamp(1rem, 1.6vw, 1.16rem);
+      color: var(--text-muted);
+      max-width: 720px;
+      margin: 0 auto 34px;
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 48px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), var(--indigo));
+      color: #070b12;
+      box-shadow: 0 8px 28px rgba(34, 211, 238, 0.22);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { border-color: var(--cyan); }
+
+    /* Verified Stats Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 0 auto;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 16px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: clamp(1.5rem, 2.5vw, 2rem);
+      font-weight: 700;
+      color: var(--cyan);
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Preview Image */
+    .preview-wrap {
+      margin: 44px auto 0;
+      border-radius: 16px;
+      padding: 8px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.25), rgba(129, 140, 248, 0.18), rgba(148, 163, 184, 0.12));
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .preview-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background: #0b1120;
+    }
+
+    /* Sections */
+    section { padding: 72px 0; }
+
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 40px;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--indigo);
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #f8fafc;
+    }
+
+    .section-head p {
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    /* Highlights Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(34, 211, 238, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .card h3 {
+      font-size: 1.06rem;
+      margin-bottom: 8px;
+      color: #f1f5f9;
+    }
+
+    .card p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    /* Architecture SVG Container */
+    .arch-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      overflow-x: auto;
+    }
+
+    .arch-svg {
+      display: block;
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+    }
+
+    /* Tech Matrix */
+    .stack-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .stack-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stack-list li {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      padding-left: 18px;
+      position: relative;
+    }
+
+    .stack-list li::before {
+      content: "›";
+      position: absolute;
+      left: 0;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .mono { font-family: var(--font-mono); font-size: 0.86em; color: #cbd5e1; }
+
+    /* FAQ */
+    .faq-list {
+      max-width: 820px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+    }
+
+    details.faq-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+    }
+
+    details.faq-item[open] {
+      border-color: rgba(129, 140, 248, 0.45);
+    }
+
+    details.faq-item summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #f1f5f9;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    details.faq-item summary::-webkit-details-marker { display: none; }
+
+    details.faq-item summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      font-size: 1.2rem;
+    }
+
+    details.faq-item[open] summary::after { content: "−"; }
+
+    details.faq-item p {
+      margin-top: 12px;
+      font-size: 0.93rem;
+      color: var(--text-muted);
+    }
+
+    /* Final CTA */
+    .cta-panel {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.1), rgba(129, 140, 248, 0.12));
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 48px 28px;
+      text-align: center;
+    }
+
+    .cta-panel h2 { margin-bottom: 12px; }
+    .cta-panel p {
+      color: var(--text-muted);
+      max-width: 600px;
+      margin: 0 auto 28px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links a { color: var(--text-muted); }
+    .footer-links a:hover { color: var(--cyan); }
+
+    @media (max-width: 900px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .stack-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .hero { padding: 56px 0 40px; }
+      section { padding: 52px 0; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      nav.links { gap: 12px; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-badge">GD</span>
+        <span>GearDeck</span>
+      </a>
+      <nav class="links" aria-label="Primary">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#architecture" data-i18n="navArch">Architecture</a>
+        <a href="#platforms" data-i18n="navPlatforms">Platforms</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+        <div class="lang-toggle" role="group" aria-label="Language switch">
+          <button type="button" id="btn-en" class="active">EN</button>
+          <button type="button" id="btn-zh">中文</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="pill">
+          <span class="pill-dot"></span>
+          <span data-i18n="heroBadge">v2.9.0 · 10 releases in under 4 weeks · MIT License</span>
+        </div>
+        <h1 data-i18n="heroTitle">One Lightweight Native Deck for Every Peripheral</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          Replace bloated vendor suites with a fast C# / .NET 8 and Avalonia 11 control center for Windows 10/11 and macOS 12+. Manage 24 native HID device providers, battery levels, magnetic-switch keyboards, and user-space system metrics with zero Ring-0 kernel drivers.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/alexzhong233/GearDeck/releases" target="_blank" rel="noopener noreferrer" data-i18n="ctaDownload">Download Latest (v2.9.0)</a>
+          <a class="btn btn-secondary" href="https://github.com/alexzhong233/GearDeck" target="_blank" rel="noopener noreferrer" data-i18n="ctaSource">View Source on GitHub</a>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val">24</div>
+            <div class="stat-label" data-i18n="statProviders">Native HID Providers</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">0</div>
+            <div class="stat-label" data-i18n="statDrivers">Ring-0 Kernel Drivers</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">260+</div>
+            <div class="stat-label" data-i18n="statTests">Unit Tests (v2.6.0 notes)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">10</div>
+            <div class="stat-label" data-i18n="statReleases">Releases in &lt;4 Weeks</div>
+          </div>
+        </div>
+
+        <div class="preview-wrap">
+          <img src="images/geardeck-overview.png" alt="GearDeck cross-platform peripheral dashboard and taskbar widget" loading="lazy" onerror="this.parentElement.style.display='none'">
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="featKicker">Core Capabilities</div>
+          <h2 data-i18n="featTitle">Built for Precision, Honesty, and Low Overhead</h2>
+          <p data-i18n="featSub">Everything essential for wireless mice, HE keyboards, headsets, controllers, and live telemetry—without background bloat.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon">HID</div>
+            <h3 data-i18n="f1Title">24 Native HID Providers</h3>
+            <p data-i18n="f1Desc">Unified tuning for Logitech (GPW2/GPW3/PRO X3), Razer, Keychron G6 HE 8K, Rapoo A-Hub 2.0, VIA/QMK/Vial, AULA/Incott, MelGeek Made90, LEOBOG Hi98C Pro, Darmoshark, WLmouse/Lamzu, Sony INZONE, ROG, and more.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">BAT</div>
+            <h3 data-i18n="f2Title">Real Battery Conservation</h3>
+            <p data-i18n="f2Desc">Only displays and caches genuinely observed battery percentages (LastKnownBatteries). Never fabricates wired-mode estimates, and protects split TWS earbuds against false sleep states.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">SEC</div>
+            <h3 data-i18n="f3Title">Zero Ring-0 &amp; Anti-Cheat Safe</h3>
+            <p data-i18n="f3Desc">System metrics rely purely on user-space OS APIs plus an optional read-only HWiNFO Shared Memory v2 bridge. Software macro hooks can be completely disabled and unhooked in one click.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">SSD</div>
+            <h3 data-i18n="f4Title">Zero-SSD Silent Logging</h3>
+            <p data-i18n="f4Desc">Outside debug mode, GearDeck writes no routine diagnostic logs to disk (crash logs only on failure). Unchecking a metric or disabling monitoring stops the underlying sensor sampling immediately.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">RT</div>
+            <h3 data-i18n="f5Title">Keyboard Studio &amp; Toolbox</h3>
+            <p data-i18n="f5Desc">6 physical layouts (60%–100%), three-tier magnetic RT (global / group / per-key), SOCD pairing, GD1: share codes, plus local polling-rate jitter, double-click (&lt;80 ms), and NKRO testers.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">FPS</div>
+            <h3 data-i18n="f6Title">Auto Profiles &amp; Verified Updates</h3>
+            <p data-i18n="f6Desc">19-game FPS sensitivity converter (cm/360°, FOV, MDH 100%), foreground app/game profile switching, and GitHub Releases updates enforcing HTTPS and fail-closed SHA-256 verification.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="archKicker">User-Space Architecture</div>
+          <h2 data-i18n="archTitle">Clean Separation from UI to Hardware — No Kernel Drivers</h2>
+          <p data-i18n="archSub">Shared core libraries unify dual-mode wired/2.4G receivers, hardware protocols, and cross-platform telemetry strictly inside user space.</p>
+        </div>
+
+        <div class="arch-box">
+          <svg class="arch-svg" viewBox="0 0 920 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GearDeck user-space architecture diagram">
+            <defs>
+              <linearGradient id="gCyan" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#818cf8" stop-opacity="0.16"/>
+              </linearGradient>
+              <linearGradient id="gSlate" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1e293b" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.95"/>
+              </linearGradient>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+              </marker>
+            </defs>
+
+            <!-- Layer 1: Presentation -->
+            <text x="20" y="28" fill="#818cf8" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" data-i18n="svgL1">LAYER 1 · PRESENTATION &amp; STATUS BAR</text>
+            <rect x="20" y="40" width="420" height="62" rx="10" fill="url(#gCyan)" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="1.2"/>
+            <text x="230" y="67" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700">GearDeck.Desktop</text>
+            <text x="230" y="88" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="11" data-i18n="svgDesktop">Avalonia 11 + FluentAvaloniaUI (Win11 Mica / macOS Acrylic)</text>
+
+            <rect x="460" y="40" width="215" height="62" rx="10" fill="url(#gSlate)" stroke="#475569" stroke-width="1.2"/>
+            <text x="567" y="67" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700">GearDeck.Widget</text>
+            <text x="567" y="88" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10.5" data-i18n="svgWidget">Pure Win32 + SkiaSharp</text>
+
+            <rect x="695" y="40" width="205" height="62" rx="10" fill="url(#gSlate)" stroke="#475569" stroke-width="1.2"/>
+            <text x="797" y="67" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" data-i18n="svgMacBarTitle">macOS Menu Bar</text>
+            <text x="797" y="88" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10.5" data-i18n="svgMacBar">Retina @2x Dual-Row Skia</text>
+
+            <!-- Connectors 1 -> 2 -->
+            <line x1="230" y1="102" x2="230" y2="132" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+            <line x1="567" y1="102" x2="567" y2="132" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+            <line x1="797" y1="102" x2="720" y2="132" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+            <!-- Layer 2: Core -->
+            <text x="20" y="128" fill="#818cf8" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" data-i18n="svgL2">LAYER 2 · SHARED CORE (.NET 8.0)</text>
+            <rect x="20" y="138" width="290" height="68" rx="10" fill="url(#gSlate)" stroke="#22d3ee" stroke-opacity="0.4" stroke-width="1.2"/>
+            <text x="165" y="166" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700">DeviceRegistry</text>
+            <text x="165" y="187" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10.5" data-i18n="svgRegistry">Dual-mode USB / 2.4G unification</text>
+
+            <rect x="330" y="138" width="270" height="68" rx="10" fill="url(#gSlate)" stroke="#22d3ee" stroke-opacity="0.4" stroke-width="1.2"/>
+            <text x="465" y="166" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700" data-i18n="svgProvidersTitle">24 Native HID Providers</text>
+            <text x="465" y="187" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10.5" data-i18n="svgProviders">LastKnownBatteries · Onboard macros</text>
+
+            <rect x="620" y="138" width="280" height="68" rx="10" fill="url(#gSlate)" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1.2"/>
+            <text x="760" y="166" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700">SystemMetricsEngine</text>
+            <text x="760" y="187" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10.5" data-i18n="svgMetrics">On-demand sampling · Zero-SSD</text>
+
+            <!-- Connectors 2 -> 3 -->
+            <line x1="165" y1="206" x2="165" y2="236" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+            <line x1="465" y1="206" x2="465" y2="236" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+            <line x1="760" y1="206" x2="760" y2="236" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+            <!-- Layer 3: User-Space OS Boundary -->
+            <rect x="16" y="232" width="888" height="90" rx="12" fill="rgba(16, 185, 129, 0.05)" stroke="#34d399" stroke-opacity="0.45" stroke-dasharray="6 4" stroke-width="1.2"/>
+            <text x="32" y="253" fill="#34d399" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" data-i18n="svgL3">USER-SPACE OS APIS ONLY · 0 RING-0 KERNEL DRIVERS</text>
+
+            <rect x="32" y="264" width="275" height="44" rx="8" fill="#0b1220" stroke="#334155"/>
+            <text x="169" y="290" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="11" data-i18n="svgWinApi">Windows: HID / DXGI / PDH / HWiNFO SM2 (RO)</text>
+
+            <rect x="323" y="264" width="275" height="44" rx="8" fill="#0b1220" stroke="#334155"/>
+            <text x="460" y="290" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="11" data-i18n="svgMacApi">macOS: IOHID / Mach host_statistics64 / IOReport</text>
+
+            <rect x="614" y="264" width="274" height="44" rx="8" fill="#0b1220" stroke="#334155"/>
+            <text x="751" y="290" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="11" data-i18n="svgHw">USB / 2.4G / Bluetooth Peripherals</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section id="platforms">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="platKicker">Technology &amp; Platforms</div>
+          <h2 data-i18n="platTitle">Native Experience on Both Windows and macOS</h2>
+          <p data-i18n="platSub">Built cleanly on C# / .NET 8.0 and Avalonia 11 with self-contained releases and no external runtime setup required.</p>
+        </div>
+
+        <div class="stack-grid">
+          <div class="card">
+            <h3 data-i18n="winTitle">Windows 10 / 11 (x64)</h3>
+            <ul class="stack-list">
+              <li data-i18n="win1">Self-contained installer (.exe) and portable zip via GitHub Releases</li>
+              <li data-i18n="win2">Pure Win32 + SkiaSharp PerMonitorV2 taskbar widget with fullscreen auto-hide</li>
+              <li data-i18n="win3">13 live system metrics with DXGI LUID multi-GPU isolation</li>
+              <li data-i18n="win4">Optional read-only HWiNFO Shared Memory (HWiNFO_SENS_SM2) temperature bridge</li>
+              <li data-i18n="win5">Global software macros (one-click disable &amp; unhook) and onboard flash writing</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3 data-i18n="macTitle">macOS 12+ (Apple Silicon &amp; Intel)</h3>
+            <ul class="stack-list">
+              <li data-i18n="mac1">Native osx-arm64 and osx-x64 .dmg / .zip bundles</li>
+              <li data-i18n="mac2">Retina @2x dual-row menu bar status widget with 1:1 live preview</li>
+              <li data-i18n="mac3">Mach host_statistics64 memory sampling with zero child processes</li>
+              <li data-i18n="mac4">Apple Silicon IOReport / IOHID temperature &amp; frequency without sudo</li>
+              <li data-i18n="mac5">Foreground NSWorkspace app detection for automatic profile switching</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="faqKicker">FAQ</div>
+          <h2 data-i18n="faqTitle">Common Questions</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary data-i18n="q1">Does GearDeck install any kernel-mode (Ring-0) driver?</summary>
+            <p data-i18n="a1">No. GearDeck runs exclusively in user space. Hardware configuration uses native OS HID APIs, and Windows temperature monitoring can optionally read HWiNFO Shared Memory v2 in read-only mode without bundling any kernel driver.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q2">How are updates verified?</summary>
+            <p data-i18n="a2">The built-in updater checks GitHub Releases (with optional mirror fallback) and enforces HTTPS URLs and fail-closed SHA-256 checksum verification before applying any update package.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q3">Why does macOS show an unverified developer warning on first launch?</summary>
+            <p data-i18n="a3">Open-source personal builds are not notarized by Apple. After moving GearDeck.app into /Applications, run xattr -cr /Applications/GearDeck.app in Terminal, then grant Input Monitoring and Accessibility permissions as needed.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q4">What license is GearDeck released under?</summary>
+            <p data-i18n="a4">GearDeck is open-source software licensed under the MIT License (copyright 2026 alexzhong233).</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container">
+        <div class="cta-panel">
+          <h2 data-i18n="endTitle">Ready to Consolidate Your Peripheral Stack?</h2>
+          <p data-i18n="endSub">Inspect the source code, browse supported hardware protocols, or download the latest release directly from GitHub.</p>
+          <div class="cta-row" style="margin-bottom:0">
+            <a class="btn btn-primary" href="https://github.com/alexzhong233/GearDeck/releases" target="_blank" rel="noopener noreferrer" data-i18n="ctaDownload">Download Latest (v2.9.0)</a>
+            <a class="btn btn-secondary" href="mailto:hello@alexzhong233.tech" data-i18n="ctaContact">Contact: hello@alexzhong233.tech</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div data-i18n="footerCopy">© 2026 alexzhong233 · GearDeck · MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/alexzhong233/GearDeck" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/alexzhong233/GearDeck/releases" target="_blank" rel="noopener noreferrer" data-i18n="footerReleases">Releases</a>
+        <a href="mailto:hello@alexzhong233.tech">hello@alexzhong233.tech</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const i18n = {
+        en: {
+          title: "GearDeck — Cross-Platform Peripheral Control & Monitoring",
+          navFeatures: "Features",
+          navArch: "Architecture",
+          navPlatforms: "Platforms",
+          navFaq: "FAQ",
+          heroBadge: "v2.9.0 · 10 releases in under 4 weeks · MIT License",
+          heroTitle: "One Lightweight Native Deck for Every Peripheral",
+          heroSub: "Replace bloated vendor suites with a fast C# / .NET 8 and Avalonia 11 control center for Windows 10/11 and macOS 12+. Manage 24 native HID device providers, battery levels, magnetic-switch keyboards, and user-space system metrics with zero Ring-0 kernel drivers.",
+          ctaDownload: "Download Latest (v2.9.0)",
+          ctaSource: "View Source on GitHub",
+          statProviders: "Native HID Providers",
+          statDrivers: "Ring-0 Kernel Drivers",
+          statTests: "Unit Tests (v2.6.0 notes)",
+          statReleases: "Releases in <4 Weeks",
+          featKicker: "Core Capabilities",
+          featTitle: "Built for Precision, Honesty, and Low Overhead",
+          featSub: "Everything essential for wireless mice, HE keyboards, headsets, controllers, and live telemetry—without background bloat.",
+          f1Title: "24 Native HID Providers",
+          f1Desc: "Unified tuning for Logitech (GPW2/GPW3/PRO X3), Razer, Keychron G6 HE 8K, Rapoo A-Hub 2.0, VIA/QMK/Vial, AULA/Incott, MelGeek Made90, LEOBOG Hi98C Pro, Darmoshark, WLmouse/Lamzu, Sony INZONE, ROG, and more.",
+          f2Title: "Real Battery Conservation",
+          f2Desc: "Only displays and caches genuinely observed battery percentages (LastKnownBatteries). Never fabricates wired-mode estimates, and protects split TWS earbuds against false sleep states.",
+          f3Title: "Zero Ring-0 & Anti-Cheat Safe",
+          f3Desc: "System metrics rely purely on user-space OS APIs plus an optional read-only HWiNFO Shared Memory v2 bridge. Software macro hooks can be completely disabled and unhooked in one click.",
+          f4Title: "Zero-SSD Silent Logging",
+          f4Desc: "Outside debug mode, GearDeck writes no routine diagnostic logs to disk (crash logs only on failure). Unchecking a metric or disabling monitoring stops the underlying sensor sampling immediately.",
+          f5Title: "Keyboard Studio & Toolbox",
+          f5Desc: "6 physical layouts (60%–100%), three-tier magnetic RT (global / group / per-key), SOCD pairing, GD1: share codes, plus local polling-rate jitter, double-click (<80 ms), and NKRO testers.",
+          f6Title: "Auto Profiles & Verified Updates",
+          f6Desc: "19-game FPS sensitivity converter (cm/360°, FOV, MDH 100%), foreground app/game profile switching, and GitHub Releases updates enforcing HTTPS and fail-closed SHA-256 verification.",
+          archKicker: "User-Space Architecture",
+          archTitle: "Clean Separation from UI to Hardware — No Kernel Drivers",
+          archSub: "Shared core libraries unify dual-mode wired/2.4G receivers, hardware protocols, and cross-platform telemetry strictly inside user space.",
+          svgL1: "LAYER 1 · PRESENTATION & STATUS BAR",
+          svgDesktop: "Avalonia 11 + FluentAvaloniaUI (Win11 Mica / macOS Acrylic)",
+          svgWidget: "Pure Win32 + SkiaSharp",
+          svgMacBarTitle: "macOS Menu Bar",
+          svgMacBar: "Retina @2x Dual-Row Skia",
+          svgL2: "LAYER 2 · SHARED CORE (.NET 8.0)",
+          svgRegistry: "Dual-mode USB / 2.4G unification",
+          svgProvidersTitle: "24 Native HID Providers",
+          svgProviders: "LastKnownBatteries · Onboard macros",
+          svgMetrics: "On-demand sampling · Zero-SSD",
+          svgL3: "USER-SPACE OS APIS ONLY · 0 RING-0 KERNEL DRIVERS",
+          svgWinApi: "Windows: HID / DXGI / PDH / HWiNFO SM2 (RO)",
+          svgMacApi: "macOS: IOHID / Mach host_statistics64 / IOReport",
+          svgHw: "USB / 2.4G / Bluetooth Peripherals",
+          platKicker: "Technology & Platforms",
+          platTitle: "Native Experience on Both Windows and macOS",
+          platSub: "Built cleanly on C# / .NET 8.0 and Avalonia 11 with self-contained releases and no external runtime setup required.",
+          winTitle: "Windows 10 / 11 (x64)",
+          win1: "Self-contained installer (.exe) and portable zip via GitHub Releases",
+          win2: "Pure Win32 + SkiaSharp PerMonitorV2 taskbar widget with fullscreen auto-hide",
+          win3: "13 live system metrics with DXGI LUID multi-GPU isolation",
+          win4: "Optional read-only HWiNFO Shared Memory (HWiNFO_SENS_SM2) temperature bridge",
+          win5: "Global software macros (one-click disable & unhook) and onboard flash writing",
+          macTitle: "macOS 12+ (Apple Silicon & Intel)",
+          mac1: "Native osx-arm64 and osx-x64 .dmg / .zip bundles",
+          mac2: "Retina @2x dual-row menu bar status widget with 1:1 live preview",
+          mac3: "Mach host_statistics64 memory sampling with zero child processes",
+          mac4: "Apple Silicon IOReport / IOHID temperature & frequency without sudo",
+          mac5: "Foreground NSWorkspace app detection for automatic profile switching",
+          faqKicker: "FAQ",
+          faqTitle: "Common Questions",
+          q1: "Does GearDeck install any kernel-mode (Ring-0) driver?",
+          a1: "No. GearDeck runs exclusively in user space. Hardware configuration uses native OS HID APIs, and Windows temperature monitoring can optionally read HWiNFO Shared Memory v2 in read-only mode without bundling any kernel driver.",
+          q2: "How are updates verified?",
+          a2: "The built-in updater checks GitHub Releases (with optional mirror fallback) and enforces HTTPS URLs and fail-closed SHA-256 checksum verification before applying any update package.",
+          q3: "Why does macOS show an unverified developer warning on first launch?",
+          a3: "Open-source personal builds are not notarized by Apple. After moving GearDeck.app into /Applications, run xattr -cr /Applications/GearDeck.app in Terminal, then grant Input Monitoring and Accessibility permissions as needed.",
+          q4: "What license is GearDeck released under?",
+          a4: "GearDeck is open-source software licensed under the MIT License (copyright 2026 alexzhong233).",
+          endTitle: "Ready to Consolidate Your Peripheral Stack?",
+          endSub: "Inspect the source code, browse supported hardware protocols, or download the latest release directly from GitHub.",
+          ctaContact: "Contact: hello@alexzhong233.tech",
+          footerCopy: "© 2026 alexzhong233 · GearDeck · MIT License",
+          footerReleases: "Releases"
+        },
+        zh: {
+          title: "GearDeck — 跨平台外设控制与监控中心",
+          navFeatures: "核心功能",
+          navArch: "架构原理",
+          navPlatforms: "支持平台",
+          navFaq: "常见问题",
+          heroBadge: "v2.9.0 · 不到 4 周发布 10 个版本 · MIT 开源协议",
+          heroTitle: "一套轻量原生桌面端，掌控全部外设",
+          heroSub: "用 C# / .NET 8 与 Avalonia 11 打造的轻量跨平台控制中心（Windows 10/11 与 macOS 12+），替代臃肿厂商全家桶。统一管理 24 个原生 HID 设备 Provider、真实电量、磁轴键盘与纯用户态系统监控，零 Ring-0 内核驱动。",
+          ctaDownload: "下载最新版本 (v2.9.0)",
+          ctaSource: "查看 GitHub 源码",
+          statProviders: "原生 HID Provider",
+          statDrivers: "Ring-0 内核驱动",
+          statTests: "单元测试（v2.6.0 说明）",
+          statReleases: "近 4 周内发版数",
+          featKicker: "核心能力",
+          featTitle: "为精准调校、真实数据与极低占用而生",
+          featSub: "覆盖无线键鼠、磁轴键盘、耳机、手柄与系统性能监控的核心需求，告别后台常驻全家桶。",
+          f1Title: "24 个原生 HID Provider",
+          f1Desc: "统一支持罗技（GPW2/GPW3/PRO X3）、雷蛇、渴创 Keychron G6 HE 8K、雷柏 A-Hub 2.0、VIA/QMK/Vial、狼蛛/Incott、MelGeek Made90、LEOBOG Hi98C Pro、达摩鲨、万灵/兰族、Sony INZONE、ROG 等设备。",
+          f2Title: "真实电量守恒",
+          f2Desc: "仅展示并缓存真实观测过的电量百分比（LastKnownBatteries），绝不凭空估算或伪造有线模式电量；防止分体式 TWS 耳机瞬时轮询未返回误判休眠。",
+          f3Title: "零 Ring-0 · 反作弊安全",
+          f3Desc: "系统监控坚持纯用户态原生 API（可选只读 HWiNFO Shared Memory v2 桥接），不内置任何内核驱动。软件宏支持一键关闭并真实卸载全局钩子。",
+          f4Title: "Zero-SSD 静默运行",
+          f4Desc: "非调试模式下不向磁盘写入日常诊断日志（仅崩溃时生成 crash.log）。关闭系统监控或取消单个指标即可立即停止对应底层采样。",
+          f5Title: "键盘工作台与测试箱",
+          f5Desc: "内置 6 套物理配列（60%–100%）、全局/成组/单键三层磁轴 RT、SOCD 配对与 GD1: 分享码，并自带回报率抖动、微动双击（<80 ms）与全键无冲测试。",
+          f6Title: "自动切配置与安全更新",
+          f6Desc: "内置 19 款热门 FPS 灵敏度换算（cm/360°、FOV、MDH 100%）、前台游戏自动切换配置，以及强制 HTTPS 与缺失 SHA-256 时 fail-closed 的在线更新。",
+          archKicker: "用户态架构",
+          archTitle: "从界面到硬件的清晰分层，零内核驱动侵入",
+          archSub: "共享核心库将双模有线/2.4G 归一化、硬件协议与跨平台指标采集完全隔离在用户态内运行。",
+          svgL1: "第 1 层 · 界面与状态栏驻留",
+          svgDesktop: "Avalonia 11 + FluentAvaloniaUI（Win11 Mica / macOS Acrylic）",
+          svgWidget: "纯 Win32 + SkiaSharp",
+          svgMacBarTitle: "macOS 菜单栏",
+          svgMacBar: "Retina @2x 双行 Skia 渲染",
+          svgL2: "第 2 层 · 共享核心 (.NET 8.0)",
+          svgRegistry: "有线 / 2.4G 双模自动归一",
+          svgProvidersTitle: "24 个原生 HID Provider",
+          svgProviders: "真实电量缓存 · 板载硬件宏",
+          svgMetrics: "按需采样 · Zero-SSD 静默",
+          svgL3: "仅使用纯用户态系统 API · 0 个 RING-0 内核驱动",
+          svgWinApi: "Windows：HID / DXGI / PDH / HWiNFO SM2 只读",
+          svgMacApi: "macOS：IOHID / Mach host_statistics64 / IOReport",
+          svgHw: "USB / 2.4G / 蓝牙外设硬件",
+          platKicker: "技术栈与平台",
+          platTitle: "Windows 与 macOS 双端原生体验",
+          platSub: "基于 C# / .NET 8.0 与 Avalonia 11 构建，自包含发布包开箱即用，无需额外安装运行库。",
+          winTitle: "Windows 10 / 11 (x64)",
+          win1: "GitHub Releases 提供安装版 (.exe) 与绿色免安装版 (.zip)",
+          win2: "纯 Win32 + SkiaSharp PerMonitorV2 任务栏贴片，支持全屏自动隐藏",
+          win3: "13 项实时系统指标，通过 DXGI LUID 隔离集显与独显统计",
+          win4: "可选只读接入 HWiNFO Shared Memory (HWiNFO_SENS_SM2) 温度桥接",
+          win5: "支持全局软件宏（一键关闭卸载）与多款开源协议板载闪存直写",
+          macTitle: "macOS 12+（Apple Silicon 与 Intel）",
+          mac1: "原生提供 osx-arm64 与 osx-x64 架构的 .dmg / .zip 包",
+          mac2: "Retina @2x 双行菜单栏监控贴片，设置页 1:1 实时预览",
+          mac3: "Mach host_statistics64 原生内存采样，零子进程开销",
+          mac4: "Apple Silicon 免 sudo 通过 IOReport / IOHID 采集温度与频率",
+          mac5: "基于 NSWorkspace 检测前台应用并自动切换外设配置",
+          faqKicker: "常见问题",
+          faqTitle: "FAQ",
+          q1: "GearDeck 会安装内核级（Ring-0）驱动吗？",
+          a1: "不会。GearDeck 完全运行在用户态中：外设控制基于操作系统原生 HID API，Windows 温度监控仅在用户开启时只读读取 HWiNFO Shared Memory v2，不内置任何内核驱动。",
+          q2: "在线更新如何保障安全？",
+          a2: "内置更新器从 GitHub Releases（支持可选加速镜像回退）获取更新，并强制校验 HTTPS 链接与 SHA-256 哈希，缺少校验值时 fail-closed 拒绝安装。",
+          q3: "为什么 macOS 首次打开会提示“无法验证开发者”？",
+          a3: "个人开源构建未经 Apple 公证。将 GearDeck.app 拖入 /Applications 后，在终端执行 xattr -cr /Applications/GearDeck.app，并按需授予「输入监控」与「辅助功能」权限即可。",
+          q4: "GearDeck 使用什么开源协议？",
+          a4: "GearDeck 基于 MIT 开源协议发布（Copyright 2026 alexzhong233）。",
+          endTitle: "准备好精简你的外设驱动了吗？",
+          endSub: "直接前往 GitHub 浏览源码、硬件协议支持矩阵，或下载最新版本体验。",
+          ctaContact: "联系邮箱：hello@alexzhong233.tech",
+          footerCopy: "© 2026 alexzhong233 · GearDeck · MIT License",
+          footerReleases: "版本发布"
+        }
+      };
+
+      const btnEn = document.getElementById("btn-en");
+      const btnZh = document.getElementById("btn-zh");
+
+      function applyLang(lang) {
+        const dict = i18n[lang] || i18n.en;
+        document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+        document.title = dict.title;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (dict[key] !== undefined) el.textContent = dict[key];
+        });
+        btnEn.classList.toggle("active", lang === "en");
+        btnZh.classList.toggle("active", lang === "zh");
+        try { localStorage.setItem("geardeck_lang", lang); } catch (_) {}
+      }
+
+      btnEn.addEventListener("click", () => applyLang("en"));
+      btnZh.addEventListener("click", () => applyLang("zh"));
+
+      let saved = null;
+      try { saved = localStorage.getItem("geardeck_lang"); } catch (_) {}
+      const initial = saved === "zh" || saved === "en"
+        ? saved
+        : ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+      applyLang(initial);
+    })();
+  </script>
+</body>
+</html>
