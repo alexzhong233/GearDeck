@@ -10,6 +10,9 @@
   <meta property="og:title" content="GearDeck — Cross-Platform Peripheral Control &amp; Monitoring">
   <meta property="og:description" content="One lightweight native app for multi-brand wireless mice, keyboards, headsets, controllers, and user-space system metrics. Zero Ring-0 drivers.">
   <meta property="og:url" content="https://geardeck.alexzhong233.tech">
+  <script>
+    (function(){try{var t=localStorage.getItem("geardeck_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(_){}})();
+  </script>
   <style>
     :root {
       --bg: #070b12;
@@ -503,6 +506,101 @@
       .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       nav.links { gap: 12px; font-size: 0.85rem; }
     }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .theme-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --bg-elevated: #ffffff;
+      --bg-card: rgba(255, 255, 255, 0.86);
+      --border: rgba(15, 23, 42, 0.12);
+      --border-strong: rgba(8, 145, 178, 0.35);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --cyan: #0891b2;
+      --indigo: #4f46e5;
+      --emerald: #059669;
+    }
+    :root[data-theme="light"] body {
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(8, 145, 178, 0.11), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 85% 20%, rgba(79, 70, 229, 0.08), transparent 55%),
+        linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+    }
+    :root[data-theme="light"] header { background: rgba(248, 250, 252, 0.85); }
+    :root[data-theme="light"] .brand-badge { color: #ffffff; }
+    :root[data-theme="light"] .lang-toggle button.active { color: #0f172a; background: rgba(8, 145, 178, 0.14); }
+    :root[data-theme="light"] details.faq-item summary,
+    :root[data-theme="light"] h1, :root[data-theme="light"] h2, :root[data-theme="light"] h3,
+    :root[data-theme="light"] .stat-val, :root[data-theme="light"] .card h3 { color: #0f172a; }
+    :root[data-theme="light"] .arch-wrap,
+    :root[data-theme="light"] .arch-svg { background: #ffffff; }
+    :root[data-theme="light"] .arch-svg rect[fill="#0b1220"],
+    :root[data-theme="light"] .arch-svg rect[fill="#0f172a"] { fill: #f1f5f9; }
+    :root[data-theme="light"] .arch-svg text[fill="#f8fafc"],
+    :root[data-theme="light"] .arch-svg text[fill="#e2e8f0"] { fill: #0f172a; }
+    :root[data-theme="light"] .arch-svg text[fill="#94a3b8"] { fill: #475569; }
+    :root[data-theme="light"] .btn-secondary { background: #ffffff; color: #0f172a; }
+    :root[data-theme="light"] .btn-secondary:hover { background: #f1f5f9; }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        color-scheme: light;
+        --bg: #f8fafc;
+        --bg-elevated: #ffffff;
+        --bg-card: rgba(255, 255, 255, 0.86);
+        --border: rgba(15, 23, 42, 0.12);
+        --border-strong: rgba(8, 145, 178, 0.35);
+        --text: #0f172a;
+        --text-muted: #475569;
+        --text-dim: #64748b;
+        --cyan: #0891b2;
+        --indigo: #4f46e5;
+        --emerald: #059669;
+      }
+      :root:not([data-theme="dark"]) body {
+        background-image:
+          radial-gradient(ellipse 80% 50% at 50% -10%, rgba(8, 145, 178, 0.11), transparent 60%),
+          radial-gradient(ellipse 60% 45% at 85% 20%, rgba(79, 70, 229, 0.08), transparent 55%),
+          linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+      }
+      :root:not([data-theme="dark"]) header { background: rgba(248, 250, 252, 0.85); }
+      :root:not([data-theme="dark"]) .brand-badge { color: #ffffff; }
+      :root:not([data-theme="dark"]) .lang-toggle button.active { color: #0f172a; background: rgba(8, 145, 178, 0.14); }
+      :root:not([data-theme="dark"]) details.faq-item summary,
+      :root:not([data-theme="dark"]) h1, :root:not([data-theme="dark"]) h2, :root:not([data-theme="dark"]) h3,
+      :root:not([data-theme="dark"]) .stat-val, :root:not([data-theme="dark"]) .card h3 { color: #0f172a; }
+      :root:not([data-theme="dark"]) .arch-wrap,
+      :root:not([data-theme="dark"]) .arch-svg { background: #ffffff; }
+      :root:not([data-theme="dark"]) .arch-svg rect[fill="#0b1220"],
+      :root:not([data-theme="dark"]) .arch-svg rect[fill="#0f172a"] { fill: #f1f5f9; }
+      :root:not([data-theme="dark"]) .arch-svg text[fill="#f8fafc"],
+      :root:not([data-theme="dark"]) .arch-svg text[fill="#e2e8f0"] { fill: #0f172a; }
+      :root:not([data-theme="dark"]) .arch-svg text[fill="#94a3b8"] { fill: #475569; }
+      :root:not([data-theme="dark"]) .btn-secondary { background: #ffffff; color: #0f172a; }
+      :root:not([data-theme="dark"]) .btn-secondary:hover { background: #f1f5f9; }
+    }
   </style>
 </head>
 <body>
@@ -521,6 +619,7 @@
           <button type="button" id="btn-en" class="active">EN</button>
           <button type="button" id="btn-zh">中文</button>
         </div>
+        <button type="button" id="btn-theme" class="theme-btn" aria-label="Toggle theme" title="Theme: Auto / Light / Dark">◐ Auto</button>
       </nav>
     </div>
   </header>
@@ -964,6 +1063,31 @@
         ? saved
         : ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
       applyLang(initial);
+
+      const themeBtn = document.getElementById("btn-theme");
+      const themeOrder = ["auto", "light", "dark"];
+      function getThemePref() {
+        try {
+          const v = localStorage.getItem("geardeck_theme");
+          return v === "light" || v === "dark" ? v : "auto";
+        } catch (_) { return "auto"; }
+      }
+      function applyTheme(mode) {
+        if (mode === "light" || mode === "dark") {
+          document.documentElement.setAttribute("data-theme", mode);
+          try { localStorage.setItem("geardeck_theme", mode); } catch (_) {}
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+          try { localStorage.removeItem("geardeck_theme"); } catch (_) {}
+        }
+        const labels = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" };
+        themeBtn.textContent = labels[mode] || labels.auto;
+      }
+      themeBtn.addEventListener("click", () => {
+        const cur = getThemePref();
+        applyTheme(themeOrder[(themeOrder.indexOf(cur) + 1) % themeOrder.length]);
+      });
+      applyTheme(getThemePref());
     })();
   </script>
 </body>
